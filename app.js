@@ -1,3 +1,29 @@
+(function () {
+  if (window.top !== window.self) {
+    try {
+      window.top.location = window.self.location;
+    } catch (_) {
+      document.documentElement.style.display = "none";
+    }
+  }
+  if (!location.protocol.startsWith("http")) return;
+  var metaVer = document.querySelector('meta[name="app-version"]');
+  var currentVer = metaVer ? metaVer.getAttribute("content") : "";
+  if (!currentVer) return;
+  fetch("version.json?t=" + Date.now(), { cache: "no-store" })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (d) {
+      if (d && d.v && d.v !== currentVer && location.search.indexOf("v=" + d.v) === -1) {
+        var u = new URL(location.href);
+        u.searchParams.set("v", d.v);
+        fetch(u.toString(), { cache: "reload" }).finally(function () {
+          location.replace(u.toString());
+        });
+      }
+    })
+    .catch(function () {});
+})();
+
 // Safe Storage Wrappers (prevents SecurityError in restricted file:// or private mode contexts)
 const _memStore = {};
 function safeGetLocal(key) {
@@ -33,7 +59,6 @@ function is2faEnabled() {
 }
 const BASE32_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 
-// Pure JS SHA-256 implementation (works even on file:// or non-HTTPS origins where crypto.subtle may be restricted)
 function pureJsSha256Hex(asciiStr) {
   function rightRotate(value, amount) {
     return (value >>> amount) | (value << (32 - amount));
@@ -1282,7 +1307,7 @@ function renderThroughputWidget(filteredCount, totalRows) {
     if (sheetHeaders.length === 0 || totalRows === 0) {
       barsEl.innerHTML = ["C1", "C2", "C3", "C4", "C5", "C6", "C7"].map(lbl => `
         <div class="w-bar-col">
-          <div class="w-bar-pill" style="height: 18px;"></div>
+          <div class="w-bar-pill w-bar-pill-empty"></div>
           <span class="w-bar-day">${lbl}</span>
         </div>
       `).join("");
@@ -1296,11 +1321,12 @@ function renderThroughputWidget(filteredCount, totalRows) {
         const shortName = col.length > 5 ? col.slice(0, 4) + "." : col;
         return `
           <div class="w-bar-col" title="${escapeHtml(col)}: ${nonEmpty}/${totalRows} rows filled">
-            <div class="w-bar-pill ${cls}" style="height: ${h}px;"></div>
+            <div class="w-bar-pill ${cls}" data-bar-h="${h}"></div>
             <span class="w-bar-day">${escapeHtml(shortName)}</span>
           </div>
         `;
       }).join("");
+      barsEl.querySelectorAll("[data-bar-h]").forEach(el => { el.style.height = `${el.dataset.barH}px`; });
     }
   }
 }
@@ -1317,7 +1343,7 @@ function renderLatestRecordsPreview() {
       <div class="plan-row-pill">
         <div class="plan-left">
           <span class="check-circle"></span>
-          <span class="plan-title" style="color: var(--ink-muted);">${!isConnected ? "Connect any Google Sheet to preview rows" : "No data rows found in this sheet"}</span>
+          <span class="plan-title u-text-muted">${!isConnected ? "Connect any Google Sheet to preview rows" : "No data rows found in this sheet"}</span>
         </div>
         <span class="plan-time">--</span>
       </div>
@@ -1465,7 +1491,7 @@ function renderAnalytics() {
       cardEl.className = `sub-metric-item ${c.isActive ? "active" : ""}`;
 
       const titleHtml = c.slotIdx === -1
-        ? `<span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(c.title)}</span>`
+        ? `<span class="u-truncate">${escapeHtml(c.title)}</span>`
         : `<select class="card-slot-picker" data-slot="${c.slotIdx}" title="คลิกเพื่อเปลี่ยนค่า (Value) ที่แสดงในการ์ดนี้">
             ${c.orderedValues.map(v => `<option value="${escapeHtml(v)}" ${v === c.val ? "selected" : ""}>${escapeHtml(v)}</option>`).join("")}
            </select>`;
@@ -1575,7 +1601,7 @@ function renderAnalytics() {
   if (!isConnected || !selectedSecondaryCol) {
     document.getElementById("secondaryDimTitle").textContent = "Quick group filter";
     document.getElementById("secondaryDimSub").textContent = isConnected ? "Single dimension sheet" : "Connect sheet to view groups";
-    secListEl.innerHTML = `<div style="font-size: 0.8rem; color: var(--ink-muted); padding: 12px 0;">${isConnected ? "All columns are displayed in the table below." : "Waiting for Google Sheet connection."}</div>`;
+    secListEl.innerHTML = `<div class="u-empty-note-sm">${isConnected ? "All columns are displayed in the table below." : "Waiting for Google Sheet connection."}</div>`;
   } else {
     document.getElementById("secondaryDimTitle").textContent = `Filter by ${selectedSecondaryCol}`;
     document.getElementById("secondaryDimSub").textContent = "Click any item below to filter rows";
@@ -1663,10 +1689,10 @@ function renderSummaryView() {
       <div class="sum-stat-card"><span class="sum-stat-label">Secondary Leader</span><strong class="sum-stat-value">-</strong><span class="sum-stat-sub">No data</span></div>
       <div class="sum-stat-card"><span class="sum-stat-label">Peak Month</span><strong class="sum-stat-value">-</strong><span class="sum-stat-sub">No data</span></div>
     `;
-    monthlyChart.innerHTML = `<div style="width:100%; text-align:center; color:var(--ink-muted); font-size:0.84rem; align-self:center;">ยังไม่มีข้อมูลสำหรับสร้างกราฟรายเดือน</div>`;
-    numericList.innerHTML = `<div style="color:var(--ink-muted); font-size:0.84rem; padding:12px 0;">ยังไม่มีข้อมูลตัวเลขในชีต</div>`;
-    pRankList.innerHTML = `<div style="color:var(--ink-muted); font-size:0.84rem; padding:12px 0;">เชื่อมต่อ Google Sheet เพื่อดูอันดับสรุปยอด</div>`;
-    sRankList.innerHTML = `<div style="color:var(--ink-muted); font-size:0.84rem; padding:12px 0;">เชื่อมต่อ Google Sheet เพื่อดูอันดับสรุปยอด</div>`;
+    monthlyChart.innerHTML = `<div class="u-empty-chart">ยังไม่มีข้อมูลสำหรับสร้างกราฟรายเดือน</div>`;
+    numericList.innerHTML = `<div class="u-empty-note">ยังไม่มีข้อมูลตัวเลขในชีต</div>`;
+    pRankList.innerHTML = `<div class="u-empty-note">เชื่อมต่อ Google Sheet เพื่อดูอันดับสรุปยอด</div>`;
+    sRankList.innerHTML = `<div class="u-empty-note">เชื่อมต่อ Google Sheet เพื่อดูอันดับสรุปยอด</div>`;
     return;
   }
 
@@ -1741,7 +1767,7 @@ function renderSummaryView() {
   document.getElementById("sumMonthlyTitle").textContent = `แนวโน้มปริมาณข้อมูลรายเดือน (${sumDateCol})`;
   document.getElementById("sumMonthsCountBadge").textContent = `${sortedMonths.length} Months`;
   if (sortedMonths.length === 0) {
-    monthlyChart.innerHTML = `<div style="width:100%; text-align:center; color:var(--ink-muted); font-size:0.84rem; align-self:center;">ไม่พบข้อมูลวันที่ในคอลัมน์ "${escapeHtml(sumDateCol)}" ลองเปลี่ยนเลือกคอลัมน์วันที่ด้านบน</div>`;
+    monthlyChart.innerHTML = `<div class="u-empty-chart">ไม่พบข้อมูลวันที่ในคอลัมน์ "${escapeHtml(sumDateCol)}" ลองเปลี่ยนเลือกคอลัมน์วันที่ด้านบน</div>`;
   } else {
     const recentMonths = sortedMonths.slice(-12); // แสดงสูงสุด 12 เดือนล่าสุด
     const maxM = Math.max(1, ...recentMonths.map(x => x[1]));
@@ -1750,11 +1776,12 @@ function renderSummaryView() {
       return `
         <div class="m-bar-group" title="${ym}: ${cnt.toLocaleString()} รายการ">
           <span class="m-bar-val">${cnt.toLocaleString()}</span>
-          <div class="m-bar-col" style="height: ${barH}px;"></div>
+          <div class="m-bar-col" data-bar-h="${barH}"></div>
           <span class="m-bar-label">${escapeHtml(ym)}</span>
         </div>
       `;
     }).join("");
+    monthlyChart.querySelectorAll("[data-bar-h]").forEach(el => { el.style.height = `${el.dataset.barH}px`; });
   }
 
   // 5. ตรวจจับคอลัมน์ตัวเลขและคำนวณ Sum / Avg / Min / Max อัตโนมัติ
@@ -1780,7 +1807,7 @@ function renderSummaryView() {
 
   document.getElementById("sumNumericCountBadge").textContent = `${numericCols.length} Numeric Cols`;
   if (numericCols.length === 0) {
-    numericList.innerHTML = `<div style="color:var(--ink-muted); font-size:0.84rem; padding:14px 0;">ไม่พบคอลัมน์ตัวเลขล้วนสำหรับคำนวณผลรวม (แสดงสถิติจำนวนนับในตารางด้านล่างแทน)</div>`;
+    numericList.innerHTML = `<div class="u-empty-note-md">ไม่พบคอลัมน์ตัวเลขล้วนสำหรับคำนวณผลรวม (แสดงสถิติจำนวนนับในตารางด้านล่างแทน)</div>`;
   } else {
     numericList.innerHTML = numericCols.map(item => `
       <div class="num-stat-row">
@@ -1799,7 +1826,7 @@ function renderSummaryView() {
   const renderRankContainer = (containerEl, rankEntries, colName) => {
     containerEl.innerHTML = "";
     if (rankEntries.length === 0) {
-      containerEl.innerHTML = `<div style="color:var(--ink-muted); font-size:0.84rem; padding:12px 0;">ไม่พบข้อมูลในคอลัมน์นี้</div>`;
+      containerEl.innerHTML = `<div class="u-empty-note">ไม่พบข้อมูลในคอลัมน์นี้</div>`;
       return;
     }
     const maxCnt = rankEntries[0][1];
@@ -1818,9 +1845,11 @@ function renderSummaryView() {
           <span class="rank-count-meta">${cnt.toLocaleString()} (${pctOfTotal}%)</span>
         </div>
         <div class="rank-bar-track">
-          <div class="rank-bar-fill" style="width: ${barWidth}%;"></div>
+          <div class="rank-bar-fill" data-bar-w="${barWidth}"></div>
         </div>
       `;
+      const fillEl = rowDiv.querySelector("[data-bar-w]");
+      if (fillEl) fillEl.style.width = `${fillEl.dataset.barW}%`;
       rowDiv.addEventListener("click", () => {
         selectedGroupCol = colName;
         activeCardFilter = { col: colName, val };
@@ -2004,7 +2033,6 @@ function renderTable() {
     return;
   }
 
-  // เตรียมตัวเลือกค่าที่มีอยู่แล้วในคอลัมน์หลัก สำหรับทำ Dropdown เปลี่ยนค่าเร็วในโหมด Admin
   const groupOptions = selectedGroupCol
     ? Array.from(new Set(rowsData.map(r => String(r[selectedGroupCol] ?? "").trim()).filter(Boolean)))
     : [];
@@ -2551,7 +2579,6 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
-  // Auto-sanitize OTP inputs (strip spaces/dashes when pasting from iPhone Passwords / Authenticator)
   ["gateOtpInput", "firstEnrollOtpInput", "confirmSetupOtpInput"].forEach(id => {
     const inp = document.getElementById(id);
     if (inp) {
@@ -2618,7 +2645,7 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("toggleStep2QrBtn").addEventListener("click", () => {
     const drawer = document.getElementById("step2QrDrawer");
     if (!drawer) return;
-    const willOpen = drawer.style.display === "none";
+    const willOpen = getComputedStyle(drawer).display === "none";
     drawer.style.display = willOpen ? "block" : "none";
     if (willOpen) {
       step2RotatingKey = false;
@@ -2675,11 +2702,9 @@ document.addEventListener("DOMContentLoaded", () => {
     showToast("สร้าง Setup Key ใหม่แล้ว กรุณาสแกนลงเครื่องใหม่และกรอกรหัส 6 หลัก");
   });
 
-  // Back buttons from Step 2 to Step 1
   document.getElementById("gateBackToStep1Btn").addEventListener("click", () => showLoginStep(1));
   document.getElementById("gateEnrollBackBtn").addEventListener("click", () => showLoginStep(1));
 
-  // STEP 2A Submit: Verify 6-digit OTP from bound iPhone / Authenticator (or newly scanned key)
   document.getElementById("gateStep2VerifyForm").addEventListener("submit", async (e) => {
     e.preventDefault();
     await updateStep2VerifyForm();
@@ -2748,7 +2773,6 @@ document.addEventListener("DOMContentLoaded", () => {
     showToast("ออกจากระบบและล็อกหน้าจอแล้ว");
   });
 
-  // Admin-Only TOTP QR Re-Binding Modal (Must be authenticated + in Admin Mode!)
   const setTotpSetupFeedback = (msg, type = "error") => {
     const fb = document.getElementById("totpSetupFeedback");
     if (!fb) return;
@@ -2832,7 +2856,6 @@ document.addEventListener("DOMContentLoaded", () => {
     showToast("รีเซ็ตการผูก 2FA แล้ว (การล็อกอินครั้งถัดไปจะให้สแกนผูกอุปกรณ์ใหม่ในขั้นที่ 2)");
   });
 
-  // Admin-Only Change Login Password Modal
   const setPassFeedback = (msg, type = "error") => {
     const fb = document.getElementById("changeGatePassFeedback");
     if (!fb) return;
@@ -3110,7 +3133,6 @@ document.addEventListener("DOMContentLoaded", () => {
     applyDirectoryCollapseUI();
   });
 
-  // Role Toggle (Viewer Mode <-> Admin Mode)
   document.getElementById("adminToggleBtn").addEventListener("click", () => {
     if (isAdminMode) {
       sync2faStatusUI();

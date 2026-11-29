@@ -935,7 +935,7 @@ body {
   margin-top: 2px;
 }
 
-/* Status Pill Select */
+
 .status-select {
   font-family: inherit;
   font-size: 0.76rem;
@@ -1129,7 +1129,7 @@ body {
   box-shadow: 0 10px 25px rgba(15, 23, 42, 0.2);
 }
 
-/* Role Toggle Pill & Admin Access Control Styles */
+
 .role-pill {
   display: inline-flex;
   align-items: center;
@@ -1224,7 +1224,7 @@ body {
   border-radius: 999px;
 }
 
-/* Hide Admin-only controls when body does not have .is-admin */
+
 body:not(.is-admin) .admin-only,
 body:not(.is-admin) .admin-only-col {
   display: none !important;
@@ -2829,7 +2829,7 @@ body:not(.is-admin) .admin-only-col {
   margin-bottom: 8px;
 }
 
-/* Hide Admin Mode toggle and admin-only action buttons (v35) */
+
 #adminToggleBtn,
 #openAddJobBtn,
 #overviewAddBtn,
@@ -2927,4 +2927,48 @@ body:not(.is-admin) .admin-only-col {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Strict CSP Utility Rules */
+.u-flex-1 { flex: 1; }
+.u-flex-wrap-gap8 { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.u-mb-14 { margin-bottom: 14px; }
+.u-mb-10 { margin-bottom: 10px; }
+.u-mb-0 { margin-bottom: 0; }
+.u-mt-14 { margin-top: 14px; }
+.u-pin-form-sep { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border-light); }
+.u-between-mt14 { justify-content: space-between; margin-top: 14px; }
+.u-justify-between { justify-content: space-between; }
+.u-flex-gap8 { display: flex; gap: 8px; }
+.u-flex-gap8-ml-auto { display: flex; gap: 8px; margin-left: auto; }
+.w-bar-pill-empty { height: 18px; }
+.u-text-muted { color: var(--ink-muted); }
+.u-truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.u-empty-note-sm { font-size: 0.8rem; color: var(--ink-muted); padding: 12px 0; }
+.u-empty-note { color: var(--ink-muted); font-size: 0.84rem; padding: 12px 0; }
+.u-empty-note-md { color: var(--ink-muted); font-size: 0.84rem; padding: 14px 0; }
+.u-empty-chart { width: 100%; text-align: center; color: var(--ink-muted); font-size: 0.84rem; align-self: center; }
+
+#loginGate,
+#gateStep1Error,
+#gateStep2VerifyForm,
+#gateStep2Error,
+#step2QrDrawer,
+#gateStep2EnrollForm,
+#gateEnrollError,
+#sheetTabSelect,
+#groupByColSelect,
+#customizeCardsBtn,
+#viewSummary,
+#activeFilterChip,
+#clearSearchBtn,
+#rowLimitControlBox,
+#clearRowLimitBtn,
+#dynamicColFilterSelect,
+#topTableSliderWrap,
+#paginationBar,
+#totpSetupFeedback,
+#disable2faBtn,
+#changeGatePassFeedback {
+  display: none;
 }

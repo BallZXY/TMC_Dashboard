@@ -3,68 +3,49 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self' https://script.google.com https://docs.google.com https://fonts.googleapis.com https://fonts.gstatic.com; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://script.google.com https://docs.google.com https://*.googleusercontent.com; base-uri 'self'; form-action 'self';">
-  <title>TMC Calibration — Live Sheet Dashboard</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2716%27 fill=%27%230f294a%27/%3E%3Cpath d=%27M16 14h12v8h-6v24h-6zm20 0h12v34h-6V22h-6z%27 fill=%27%23ffffff%27/%3E%3Cpath d=%27M22 28c4-6 10-6 14 0s10 6 14 0%27 fill=%27none%27 stroke=%27%2338bdf8%27 stroke-width=%273.5%27 stroke-linecap=%27round%27/%3E%3C/svg%3E">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700&family=Noto+Sans+Thai:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self' https://script.google.com https://docs.google.com https://*.googleusercontent.com; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests;">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="app-version" content="20261129044124">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <script>
-    (function () {
-      if (!location.protocol.startsWith("http")) return;
-      var currentVer = "20261126153621";
-      fetch("version.json?t=" + Date.now(), { cache: "no-store" })
-        .then(function (r) { return r.ok ? r.json() : null; })
-        .then(function (d) {
-          if (d && d.v && d.v !== currentVer && location.search.indexOf("v=" + d.v) === -1) {
-            var u = new URL(location.href);
-            u.searchParams.set("v", d.v);
-            fetch(u.toString(), { cache: "reload" }).finally(function () {
-              location.replace(u.toString());
-            });
-          }
-        })
-        .catch(function () {});
-    })();
-  </script>
-
-  <link rel="stylesheet" href="style.css?v=20261126153621">
+  <title>TMC Calibration — Live Sheet Dashboard</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2716%27 fill=%27%230f294a%27/%3E%3Cpath d=%27M16 14h12v8h-6v24h-6zm20 0h12v34h-6V22h-6z%27 fill=%27%23ffffff%27/%3E%3Cpath d=%27M22 28c4-6 10-6 14 0s10 6 14 0%27 fill=%27none%27 stroke=%27%2338bdf8%27 stroke-width=%273.5%27 stroke-linecap=%27round%27/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="fonts/fonts.css?v=20261129044124">
+  <link rel="stylesheet" href="style.css?v=20261129044124">
 </head>
 <body>
 
-  <!-- Smooth Text & Logo Intro Splash Screen -->
+  
   <div class="intro-splash" id="introSplash" aria-hidden="false">
     <div class="intro-stage">
       <div class="intro-logo-box">
         <svg class="tmc-logo-svg" viewBox="0 0 540 280" width="100%" height="100%" role="img" aria-label="TMC THAI METROLOGY CALIBRATE CO., LTD.">
-  <!-- Outer Rounded Dark Navy Border -->
+  
   <rect x="14" y="14" width="512" height="252" rx="44" ry="44" fill="#ffffff" stroke="#0c135a" stroke-width="14"/>
 
-  <!-- Striped Slab-Serif Letters: T M C -->
+  
   <g fill="#0c135a">
-    <!-- Letter T (striped slab-serif) -->
+    
     <path d="M 48 64 L 166 64 L 166 106 L 146 106 L 146 86 L 122 86 L 122 184 L 138 184 C 144 184 148 188 148 194 L 148 202 L 66 202 L 66 194 C 66 188 70 184 76 184 L 92 184 L 92 86 L 68 86 L 68 106 L 48 106 Z"/>
 
-    <!-- Letter M (striped slab-serif) -->
+    
     <path d="M 180 64 L 222 64 L 252 146 L 282 64 L 324 64 L 324 72 C 324 78 320 82 314 82 L 304 82 L 304 184 L 316 184 C 322 184 326 188 326 194 L 326 202 L 266 202 L 266 194 C 266 188 270 184 276 184 L 282 184 L 282 102 L 248 198 L 240 198 L 204 102 L 204 184 L 210 184 C 216 184 220 188 220 194 L 220 202 L 178 202 L 178 194 C 178 188 182 184 188 184 L 190 184 L 190 82 L 180 82 Z"/>
 
-    <!-- Letter C (striped slab-serif open C) -->
+    
     <path d="M 484 64 L 484 108 L 464 108 L 462 92 C 454 83 439 79 422 79 C 392 79 374 100 374 133 C 374 166 392 187 422 187 C 441 187 456 181 464 170 L 466 154 L 486 154 L 486 200 C 468 205 446 208 420 208 C 374 208 344 177 344 133 C 344 89 374 58 420 58 C 446 58 468 61 484 64 Z"/>
   </g>
 
-  <!-- Vertical White Stripes Cutting Through TMC Letters (Signature Reference Motif) -->
+  
   <g fill="#ffffff">
-    <!-- Stripes across T -->
+    
     <rect x="64" y="60" width="6" height="146"/>
     <rect x="82" y="60" width="5" height="146"/>
     <rect x="104" y="60" width="5" height="146"/>
     <rect x="128" y="60" width="5" height="146"/>
     <rect x="150" y="60" width="5" height="50"/>
 
-    <!-- Stripes across M -->
+    
     <rect x="196" y="60" width="5" height="146"/>
     <rect x="215" y="60" width="5" height="146"/>
     <rect x="235" y="60" width="5" height="146"/>
@@ -73,7 +54,7 @@
     <rect x="296" y="60" width="5" height="146"/>
     <rect x="313" y="60" width="5" height="146"/>
 
-    <!-- Stripes across C -->
+    
     <rect x="360" y="60" width="5" height="152"/>
     <rect x="380" y="54" width="5" height="160"/>
     <rect x="401" y="54" width="5" height="160"/>
@@ -83,10 +64,10 @@
     <rect x="479" y="54" width="5" height="160"/>
   </g>
 
-  <!-- Horizontal Red Rule -->
+  
   <line x1="48" y1="216" x2="492" y2="216" stroke="#e11d26" stroke-width="5" stroke-linecap="square"/>
 
-  <!-- Company Subtext -->
+  
   <text x="270" y="242" text-anchor="middle" fill="#e11d26" font-family="'Instrument Sans', 'Inter', sans-serif" font-weight="700" font-size="15.5" letter-spacing="1.4">
     THAI METROLOGY CALIBRATE CO., LTD.
   </text>
@@ -104,14 +85,14 @@
     <button type="button" class="intro-skip-btn" id="skipIntroBtn">Skip</button>
   </div>
 
-  <!-- Full-Screen Sequential 2-Step Login Gate (Step 1: Password -> Step 2: iPhone Passwords / Authenticator OTP) -->
-  <div class="login-gate" id="loginGate" style="display: none;">
+  
+  <div class="login-gate" id="loginGate">
     <div class="login-card">
       <div class="login-brand-header">
         <div class="login-emblem-row">
           <div class="web-emblem-badge lg" title="TMC Calibration Web Emblem"><svg class="tmc-web-emblem" viewBox="0 0 64 64" width="100%" height="100%" role="img" aria-label="TMC Calibration Emblem">
   <rect x="2" y="2" width="60" height="60" rx="16" fill="#ffffff" stroke="#e2ebf3" stroke-width="2"/>
-  <!-- Precision Caliper & Signal Wave -->
+  
   <path d="M16 14 H28 V22 H22 V46 H16 Z" fill="#0f294a"/>
   <path d="M36 14 H48 V48 H42 V22 H36 Z" fill="#0f294a"/>
   <path d="M22 26 C26 20, 32 20, 36 26 C40 32, 46 32, 50 26" fill="none" stroke="#0ea5e9" stroke-width="3.2" stroke-linecap="round"/>
@@ -123,31 +104,31 @@
         </div>
         <div class="login-logo-wrap">
           <svg class="tmc-logo-svg" viewBox="0 0 540 280" width="100%" height="100%" role="img" aria-label="TMC THAI METROLOGY CALIBRATE CO., LTD.">
-  <!-- Outer Rounded Dark Navy Border -->
+  
   <rect x="14" y="14" width="512" height="252" rx="44" ry="44" fill="#ffffff" stroke="#0c135a" stroke-width="14"/>
 
-  <!-- Striped Slab-Serif Letters: T M C -->
+  
   <g fill="#0c135a">
-    <!-- Letter T (striped slab-serif) -->
+    
     <path d="M 48 64 L 166 64 L 166 106 L 146 106 L 146 86 L 122 86 L 122 184 L 138 184 C 144 184 148 188 148 194 L 148 202 L 66 202 L 66 194 C 66 188 70 184 76 184 L 92 184 L 92 86 L 68 86 L 68 106 L 48 106 Z"/>
 
-    <!-- Letter M (striped slab-serif) -->
+    
     <path d="M 180 64 L 222 64 L 252 146 L 282 64 L 324 64 L 324 72 C 324 78 320 82 314 82 L 304 82 L 304 184 L 316 184 C 322 184 326 188 326 194 L 326 202 L 266 202 L 266 194 C 266 188 270 184 276 184 L 282 184 L 282 102 L 248 198 L 240 198 L 204 102 L 204 184 L 210 184 C 216 184 220 188 220 194 L 220 202 L 178 202 L 178 194 C 178 188 182 184 188 184 L 190 184 L 190 82 L 180 82 Z"/>
 
-    <!-- Letter C (striped slab-serif open C) -->
+    
     <path d="M 484 64 L 484 108 L 464 108 L 462 92 C 454 83 439 79 422 79 C 392 79 374 100 374 133 C 374 166 392 187 422 187 C 441 187 456 181 464 170 L 466 154 L 486 154 L 486 200 C 468 205 446 208 420 208 C 374 208 344 177 344 133 C 344 89 374 58 420 58 C 446 58 468 61 484 64 Z"/>
   </g>
 
-  <!-- Vertical White Stripes Cutting Through TMC Letters (Signature Reference Motif) -->
+  
   <g fill="#ffffff">
-    <!-- Stripes across T -->
+    
     <rect x="64" y="60" width="6" height="146"/>
     <rect x="82" y="60" width="5" height="146"/>
     <rect x="104" y="60" width="5" height="146"/>
     <rect x="128" y="60" width="5" height="146"/>
     <rect x="150" y="60" width="5" height="50"/>
 
-    <!-- Stripes across M -->
+    
     <rect x="196" y="60" width="5" height="146"/>
     <rect x="215" y="60" width="5" height="146"/>
     <rect x="235" y="60" width="5" height="146"/>
@@ -156,7 +137,7 @@
     <rect x="296" y="60" width="5" height="146"/>
     <rect x="313" y="60" width="5" height="146"/>
 
-    <!-- Stripes across C -->
+    
     <rect x="360" y="60" width="5" height="152"/>
     <rect x="380" y="54" width="5" height="160"/>
     <rect x="401" y="54" width="5" height="160"/>
@@ -166,10 +147,10 @@
     <rect x="479" y="54" width="5" height="160"/>
   </g>
 
-  <!-- Horizontal Red Rule -->
+  
   <line x1="48" y1="216" x2="492" y2="216" stroke="#e11d26" stroke-width="5" stroke-linecap="square"/>
 
-  <!-- Company Subtext -->
+  
   <text x="270" y="242" text-anchor="middle" fill="#e11d26" font-family="'Instrument Sans', 'Inter', sans-serif" font-weight="700" font-size="15.5" letter-spacing="1.4">
     THAI METROLOGY CALIBRATE CO., LTD.
   </text>
@@ -184,7 +165,7 @@
         <p class="login-subtitle" id="loginGateSubheading">ขั้นตอนที่ 1: กรอกรหัสผ่านหลักเพื่อดำเนินการต่อ</p>
       </div>
 
-      <!-- STEP 1: Password Verification -->
+      
       <form id="gateStep1Form" class="login-form">
         <div class="form-group">
           <label for="gatePasswordInput">รหัสผ่าน (Password)</label>
@@ -196,13 +177,13 @@
           </div>
         </div>
 
-        <div class="login-error-msg" id="gateStep1Error" style="display: none;"></div>
+        <div class="login-error-msg" id="gateStep1Error"></div>
 
         <button type="submit" class="cta-dark-pill login-submit-btn" id="gateStep1SubmitBtn">ถัดไป &rarr;</button>
       </form>
 
-      <!-- STEP 2A: 2FA Already Bound -> Clean 6-Digit iPhone / Authenticator OTP Prompt (No QR shown) -->
-      <form id="gateStep2VerifyForm" class="login-form" style="display: none;">
+      
+      <form id="gateStep2VerifyForm" class="login-form">
         <div class="step2-device-badge">
           <span>ยืนยันตัวตนชั้นที่ 2 ด้วยแอป Passwords บน iPhone หรือ Authenticator</span>
         </div>
@@ -215,18 +196,18 @@
           <input type="text" id="gateOtpInput" class="clean-input otp-code-input" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required placeholder="000000" autocomplete="one-time-code">
         </div>
 
-        <div class="login-error-msg" id="gateStep2Error" style="display: none;"></div>
+        <div class="login-error-msg" id="gateStep2Error"></div>
 
         <div class="step2-btn-row">
           <button type="button" class="pill-outline-btn" id="gateBackToStep1Btn">&larr; ย้อนกลับ</button>
-          <button type="submit" class="cta-dark-pill" style="flex: 1;" id="gateStep2SubmitBtn">ยืนยันเข้าสู่ Dashboard</button>
+          <button type="submit" class="cta-dark-pill u-flex-1" id="gateStep2SubmitBtn">ยืนยันเข้าสู่ Dashboard</button>
         </div>
 
         <div class="step2-qr-toggle-wrap">
           <button type="button" class="link-action-btn" id="toggleStep2QrBtn">สแกน QR Code / ผูกเครื่องใหม่</button>
         </div>
 
-        <div class="step2-qr-drawer" id="step2QrDrawer" style="display: none;">
+        <div class="step2-qr-drawer" id="step2QrDrawer">
           <div class="totp-qr-box compact">
             <canvas id="step2VerifyQrCanvas" width="220" height="220"></canvas>
             <div class="totp-key-panel">
@@ -243,8 +224,8 @@
         </div>
       </form>
 
-      <!-- STEP 2B: First-Time 2FA Enrollment (Shown ONLY after passing Step 1 Password when 2FA is not yet bound) -->
-      <form id="gateStep2EnrollForm" class="login-form" style="display: none;">
+      
+      <form id="gateStep2EnrollForm" class="login-form">
         <div class="login-status-note">
           <strong>วิธีสแกนในแอป Authenticator / iPhone Passwords:</strong><br>
           • <strong>Google Authenticator:</strong> กดปุ่ม <strong>+</strong> มุมขวาล่าง &rarr; เลือก <strong>สแกนคิวอาร์โค้ด</strong><br>
@@ -272,23 +253,23 @@
           <input type="text" id="firstEnrollOtpInput" class="clean-input otp-code-input" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required placeholder="000000" autocomplete="one-time-code">
         </div>
 
-        <div class="login-error-msg" id="gateEnrollError" style="display: none;"></div>
+        <div class="login-error-msg" id="gateEnrollError"></div>
 
         <div class="step2-btn-row">
           <button type="button" class="pill-outline-btn" id="gateEnrollBackBtn">&larr; ย้อนกลับ</button>
-          <button type="submit" class="cta-dark-pill" style="flex: 1;">ผูกอุปกรณ์และเข้าสู่ Dashboard</button>
+          <button type="submit" class="cta-dark-pill u-flex-1">ผูกอุปกรณ์และเข้าสู่ Dashboard</button>
         </div>
       </form>
     </div>
   </div>
 
 <div class="app-shell intro-hidden-state" id="appShell">
-    <!-- Top Floating Pill Navigation Bar -->
+    
     <header class="mira-topbar">
       <div class="brand-lockup">
         <div class="web-emblem-badge" title="TMC Calibration Web Emblem"><svg class="tmc-web-emblem" viewBox="0 0 64 64" width="100%" height="100%" role="img" aria-label="TMC Calibration Emblem">
   <rect x="2" y="2" width="60" height="60" rx="16" fill="#ffffff" stroke="#e2ebf3" stroke-width="2"/>
-  <!-- Precision Caliper & Signal Wave -->
+  
   <path d="M16 14 H28 V22 H22 V46 H16 Z" fill="#0f294a"/>
   <path d="M36 14 H48 V48 H42 V22 H36 Z" fill="#0f294a"/>
   <path d="M22 26 C26 20, 32 20, 36 26 C40 32, 46 32, 50 26" fill="none" stroke="#0ea5e9" stroke-width="3.2" stroke-linecap="round"/>
@@ -298,31 +279,31 @@
 </svg></div>
         <div class="navbar-tmc-logo" title="THAI METROLOGY CALIBRATE CO., LTD.">
           <svg class="tmc-logo-svg" viewBox="0 0 540 280" width="100%" height="100%" role="img" aria-label="TMC THAI METROLOGY CALIBRATE CO., LTD.">
-  <!-- Outer Rounded Dark Navy Border -->
+  
   <rect x="14" y="14" width="512" height="252" rx="44" ry="44" fill="#ffffff" stroke="#0c135a" stroke-width="14"/>
 
-  <!-- Striped Slab-Serif Letters: T M C -->
+  
   <g fill="#0c135a">
-    <!-- Letter T (striped slab-serif) -->
+    
     <path d="M 48 64 L 166 64 L 166 106 L 146 106 L 146 86 L 122 86 L 122 184 L 138 184 C 144 184 148 188 148 194 L 148 202 L 66 202 L 66 194 C 66 188 70 184 76 184 L 92 184 L 92 86 L 68 86 L 68 106 L 48 106 Z"/>
 
-    <!-- Letter M (striped slab-serif) -->
+    
     <path d="M 180 64 L 222 64 L 252 146 L 282 64 L 324 64 L 324 72 C 324 78 320 82 314 82 L 304 82 L 304 184 L 316 184 C 322 184 326 188 326 194 L 326 202 L 266 202 L 266 194 C 266 188 270 184 276 184 L 282 184 L 282 102 L 248 198 L 240 198 L 204 102 L 204 184 L 210 184 C 216 184 220 188 220 194 L 220 202 L 178 202 L 178 194 C 178 188 182 184 188 184 L 190 184 L 190 82 L 180 82 Z"/>
 
-    <!-- Letter C (striped slab-serif open C) -->
+    
     <path d="M 484 64 L 484 108 L 464 108 L 462 92 C 454 83 439 79 422 79 C 392 79 374 100 374 133 C 374 166 392 187 422 187 C 441 187 456 181 464 170 L 466 154 L 486 154 L 486 200 C 468 205 446 208 420 208 C 374 208 344 177 344 133 C 344 89 374 58 420 58 C 446 58 468 61 484 64 Z"/>
   </g>
 
-  <!-- Vertical White Stripes Cutting Through TMC Letters (Signature Reference Motif) -->
+  
   <g fill="#ffffff">
-    <!-- Stripes across T -->
+    
     <rect x="64" y="60" width="6" height="146"/>
     <rect x="82" y="60" width="5" height="146"/>
     <rect x="104" y="60" width="5" height="146"/>
     <rect x="128" y="60" width="5" height="146"/>
     <rect x="150" y="60" width="5" height="50"/>
 
-    <!-- Stripes across M -->
+    
     <rect x="196" y="60" width="5" height="146"/>
     <rect x="215" y="60" width="5" height="146"/>
     <rect x="235" y="60" width="5" height="146"/>
@@ -331,7 +312,7 @@
     <rect x="296" y="60" width="5" height="146"/>
     <rect x="313" y="60" width="5" height="146"/>
 
-    <!-- Stripes across C -->
+    
     <rect x="360" y="60" width="5" height="152"/>
     <rect x="380" y="54" width="5" height="160"/>
     <rect x="401" y="54" width="5" height="160"/>
@@ -341,10 +322,10 @@
     <rect x="479" y="54" width="5" height="160"/>
   </g>
 
-  <!-- Horizontal Red Rule -->
+  
   <line x1="48" y1="216" x2="492" y2="216" stroke="#e11d26" stroke-width="5" stroke-linecap="square"/>
 
-  <!-- Company Subtext -->
+  
   <text x="270" y="242" text-anchor="middle" fill="#e11d26" font-family="'Instrument Sans', 'Inter', sans-serif" font-weight="700" font-size="15.5" letter-spacing="1.4">
     THAI METROLOGY CALIBRATE CO., LTD.
   </text>
@@ -353,17 +334,17 @@
         <span class="brand-name" id="brandSheetTitle">TMC Calibration</span>
       </div>
 
-      <!-- Center Navigation Tabs -->
+      
       <nav class="nav-pill-group" aria-label="Primary Navigation">
         <button type="button" class="nav-tab active" data-view="overview">Overview</button>
         <button type="button" class="nav-tab" data-view="jobs">Data Table</button>
         <button type="button" class="nav-tab" data-view="analytics">Summary</button>
       </nav>
 
-      <!-- Right Action Pills -->
+      
       <div class="nav-actions">
-        <!-- Dynamic Tab Switcher (Appears automatically when Sheet has tabs) -->
-        <select id="sheetTabSelect" class="sheet-tab-pill" style="display: none;" title="เลือกชีตย่อย (Tab) ใน Google Sheet"></select>
+        
+        <select id="sheetTabSelect" class="sheet-tab-pill" title="เลือกชีตย่อย (Tab) ใน Google Sheet"></select>
 
         <button type="button" class="sync-status-pill" id="refreshNowBtn" disabled title="ซิงก์ข้อมูลล่าสุดจาก Google Sheet">
           <span class="status-dot offline" id="syncDot"></span>
@@ -385,7 +366,7 @@
       </div>
     </header>
 
-    <!-- Editorial Hero Header -->
+    
     <section class="hero-header">
       <div class="hero-left">
         <div class="eyebrow-row">
@@ -413,30 +394,30 @@
       </div>
     </section>
 
-    <!-- OVERVIEW BENTO GRID -->
+    
     <div id="viewOverview" class="view-section active">
-      <!-- Top Bento Row -->
+      
       <section class="bento-top-grid">
-        <!-- Left White Card: Dynamic Breakdown of Top Categories -->
+        
         <div class="bento-card white-card">
           <div class="card-head-row">
             <div>
               <h2 id="breakdownCardTitle">Workload metrics to watch</h2>
               <p class="card-subtitle" id="breakdownCardSub">เลือกคอลัมน์และค่าที่ต้องการแสดงในการ์ดสรุปยอดได้เอง</p>
             </div>
-            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
-              <select id="groupByColSelect" class="mini-pill-select" style="display: none;" title="เปลี่ยนคอลัมน์หลักพร้อมกันทั้ง 3 การ์ด (หรือเลือกแยกแต่ละการ์ดด้านล่าง)"></select>
-              <button type="button" class="pill-outline-btn" id="customizeCardsBtn" style="display: none;" title="กำหนดค่าที่จะโชว์ในการ์ดทั้ง 3 ช่อง">กำหนดการ์ด</button>
+            <div class="u-flex-wrap-gap8">
+              <select id="groupByColSelect" class="mini-pill-select" title="เปลี่ยนคอลัมน์หลักพร้อมกันทั้ง 3 การ์ด (หรือเลือกแยกแต่ละการ์ดด้านล่าง)"></select>
+              <button type="button" class="pill-outline-btn" id="customizeCardsBtn" title="กำหนดค่าที่จะโชว์ในการ์ดทั้ง 3 ช่อง">กำหนดการ์ด</button>
               <button type="button" class="pill-outline-btn" id="jumpToAllJobsBtn">See all <span id="seeAllCount">0</span></button>
             </div>
           </div>
 
           <div class="sub-metrics-4col" id="dynamicSubMetricsGrid">
-            <!-- Populated dynamically based on actual Sheet columns & rows -->
+            
           </div>
         </div>
 
-        <!-- Right Sky Blue Gradient Feature Card -->
+        
         <div class="bento-card sky-gradient-card">
           <div class="card-head-row">
             <div>
@@ -462,9 +443,9 @@
         </div>
       </section>
 
-      <!-- Bottom Bento Row -->
+      
       <section class="bento-bottom-grid">
-        <!-- Card 1: Donut + Column Completeness Bars -->
+        
         <div class="bento-card white-card">
           <div class="card-head-row">
             <div>
@@ -490,7 +471,7 @@
           </div>
         </div>
 
-        <!-- Card 2: Recent / Top Records Preview -->
+        
         <div class="bento-card white-card">
           <div class="card-head-row">
             <div>
@@ -503,7 +484,7 @@
           <div class="priority-pill-list" id="priorityQueueList"></div>
         </div>
 
-        <!-- Card 3: Secondary Dimension Filter & Quick Tools -->
+        
         <div class="bento-card white-card flex-between-col">
           <div>
             <div class="card-head-row">
@@ -526,11 +507,11 @@
       </section>
     </div>
 
-    <!-- SUMMARY ANALYTICS VIEW (Activated when clicking 'Summary' tab) -->
-    <div id="viewSummary" class="view-section" style="display: none;">
-      <!-- Summary Control Header Card -->
+    
+    <div id="viewSummary" class="view-section">
+      
       <section class="bento-card white-card">
-        <div class="card-head-row" style="margin-bottom: 14px;">
+        <div class="card-head-row u-mb-14">
           <div>
             <h2>Deep-Dive Sheet Summary &amp; Cross-Tab Analytics</h2>
             <p class="card-subtitle">วิเคราะห์ภาพรวมเชิงลึกจากข้อมูลจริงใน Sheet แยกตามรายเดือน หมวดหมู่หลัก หมวดหมู่รอง และสถิติตัวเลข</p>
@@ -543,11 +524,11 @@
           </div>
         </div>
 
-        <!-- 4 Executive Summary Highlights -->
+        
         <div class="summary-highlights-grid" id="summaryHighlightsGrid"></div>
       </section>
 
-      <!-- Row 2: Monthly Trend Bar Chart + Top Primary Dimension Ranking -->
+      
       <section class="summary-2col-grid">
         <div class="bento-card white-card">
           <div class="card-head-row">
@@ -572,7 +553,7 @@
         </div>
       </section>
 
-      <!-- Row 3: Two Detailed Ranking Tables with Progress Bars (Primary Dimension & Secondary Dimension) -->
+      
       <section class="summary-2col-grid">
         <div class="bento-card white-card">
           <div class="card-head-row">
@@ -598,7 +579,7 @@
       </section>
     </div>
 
-    <!-- DYNAMIC DATA DIRECTORY SECTION (Adapts automatically to ANY number of columns & rows) -->
+    
     <section class="bento-card white-card table-section" id="mainJobTableSection">
       <div class="card-head-row">
         <div>
@@ -609,7 +590,7 @@
           <p class="card-subtitle">Universal search across all columns &bull; Dynamic sorting &amp; live sync</p>
         </div>
         <div class="table-meta-right">
-          <button type="button" class="active-filter-chip" id="activeFilterChip" style="display: none;" title="คลิกเพื่อล้างตัวกรองการ์ดนี้"></button>
+          <button type="button" class="active-filter-chip" id="activeFilterChip" title="คลิกเพื่อล้างตัวกรองการ์ดนี้"></button>
           <span class="sub-count-pill" id="filteredCountBadge">Showing 0 of 0 rows</span>
           <button type="button" class="pill-outline-btn" id="selectTableColsBtn" disabled title="เลือกเปิด/ปิดคอลัมน์ที่จะแสดงในตาราง">เลือกคอลัมน์ (<span id="visibleColsCountBadge">0/0</span>)</button>
           <button type="button" class="pill-outline-btn" id="tableExportCsvBtn" disabled>Export CSV</button>
@@ -625,23 +606,23 @@
           <div class="search-input-wrap">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
             <input type="text" id="searchInput" placeholder="ค้นหาข้อมูลได้ทุกคอลัมน์ใน Sheet...">
-            <button type="button" class="clear-search" id="clearSearchBtn" style="display: none;" aria-label="ล้างคำค้นหา">
+            <button type="button" class="clear-search" id="clearSearchBtn" aria-label="ล้างคำค้นหา">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
             </button>
           </div>
 
           <div class="filter-controls">
-            <div class="row-limit-box" id="rowLimitControlBox" style="display: none;" title="กำหนดแถวสุดท้ายที่ต้องการแสดง (เช่น 5687 = ซ่อนฟอร์มเปล่าตั้งแต่ 5688 เป็นต้นไป และเมื่อมีคนกรอกข้อมูลลูกค้าลงในแถว 5688 ระบบจะขยับจุดตัดขึ้นมาแสดง 5688 ให้อัตโนมัติทันที)">
+            <div class="row-limit-box" id="rowLimitControlBox" title="กำหนดแถวสุดท้ายที่ต้องการแสดง (เช่น 5687 = ซ่อนฟอร์มเปล่าตั้งแต่ 5688 เป็นต้นไป และเมื่อมีคนกรอกข้อมูลลูกค้าลงในแถว 5688 ระบบจะขยับจุดตัดขึ้นมาแสดง 5688 ให้อัตโนมัติทันที)">
               <label for="rowLimitInput">ถึง Row</label>
               <input type="number" id="rowLimitInput" min="1" step="1" placeholder="ทั้งหมด">
               <label class="skip-blank-toggle" title="ซ่อนแถวฟอร์มที่ยังไม่ได้กรอกข้อมูลลูกค้า/วันที่">
                 <input type="checkbox" id="hideTemplateBlanksCheck" checked>
                 <span>ซ่อนฟอร์มเปล่า</span>
               </label>
-              <button type="button" class="clear-limit-btn" id="clearRowLimitBtn" style="display: none;" title="แสดงทุกแถว (ไม่จำกัด)">&times;</button>
+              <button type="button" class="clear-limit-btn" id="clearRowLimitBtn" title="แสดงทุกแถว (ไม่จำกัด)">&times;</button>
             </div>
 
-            <select id="dynamicColFilterSelect" class="clean-select" style="display: none;">
+            <select id="dynamicColFilterSelect" class="clean-select">
               <option value="ALL">ทุกค่าในคอลัมน์หลัก (All)</option>
             </select>
 
@@ -649,8 +630,8 @@
           </div>
         </div>
 
-        <!-- Top Synchronized Horizontal Scrollbar & Slide Controls -->
-        <div class="top-table-slider-wrap" id="topTableSliderWrap" style="display: none;">
+        
+        <div class="top-table-slider-wrap" id="topTableSliderWrap">
           <button type="button" class="slider-step-btn" id="slideTableLeftBtn" title="เลื่อนตารางไปทางซ้าย">&lsaquo;</button>
           <div class="top-table-scroll" id="topTableScroll">
             <div class="top-table-scroll-spacer" id="topTableScrollSpacer"></div>
@@ -669,8 +650,8 @@
           </table>
         </div>
 
-        <!-- Pagination Bar (20 Rows per Page + Previous / Next + Page Jump) -->
-        <div class="pagination-bar" id="paginationBar" style="display: none;">
+        
+        <div class="pagination-bar" id="paginationBar">
           <div class="pagination-info" id="paginationInfo">แสดงรายการที่ 1 - 20 จากทั้งหมด 0 รายการ</div>
 
           <div class="pagination-controls">
@@ -687,7 +668,7 @@
     </section>
   </div>
 
-  <!-- Modal 1: Flexible Google Sheet Connection (Supports Apps Script URL OR Direct Google Sheet Link) -->
+  
   <div class="modal-backdrop" id="apiModal">
     <div class="modal-card">
       <div class="modal-header">
@@ -698,7 +679,7 @@
       </div>
       <div class="modal-body">
         <p>วางลิงก์ <strong>Google Apps Script Web App URL</strong> (<code>.../exec</code>) หรือวาง <strong>ลิงก์ Google Sheet โดยตรง</strong> (<code>https://docs.google.com/spreadsheets/d/...</code> ที่เปิดแชร์ Anyone with the link) ระบบจะอ่านคอลัมน์และแถวทั้งหมดให้อัตโนมัติ</p>
-        <div class="form-group" style="margin-bottom: 10px;">
+        <div class="form-group u-mb-10">
           <label for="apiUrlInput">ลิงก์ Google Sheet หรือ Web App URL *</label>
           <input type="url" id="apiUrlInput" class="clean-input" placeholder="https://docs.google.com/spreadsheets/d/... หรือ https://script.google.com/macros/s/.../exec">
         </div>
@@ -715,7 +696,7 @@
     </div>
   </div>
 
-  <!-- Modal 2: Dynamic Add / Edit Row Form (Builds inputs automatically from Sheet headers!) -->
+  
   <div class="modal-backdrop" id="jobFormModal">
     <div class="modal-card">
       <div class="modal-header">
@@ -726,7 +707,7 @@
       </div>
       <form id="jobForm">
         <div class="modal-body form-grid" id="dynamicFormFields">
-          <!-- Generated dynamically based on exact columns of the connected Google Sheet -->
+          
         </div>
         <div class="modal-footer">
           <button type="button" class="pill-outline-btn" id="cancelJobBtn">ยกเลิก</button>
@@ -736,7 +717,7 @@
     </div>
   </div>
 
-  <!-- Modal 3: Confirm Delete Row -->
+  
   <div class="modal-backdrop" id="deleteConfirmModal">
     <div class="modal-card modal-sm">
       <div class="modal-header">
@@ -756,7 +737,7 @@
     </div>
   </div>
 
-  <!-- Modal 4: Admin Login -->
+  
   <div class="modal-backdrop" id="adminAuthModal">
     <div class="modal-card modal-sm">
       <div class="modal-header">
@@ -782,7 +763,7 @@
     </div>
   </div>
 
-  <!-- Modal 5: Admin Manage / Security & 2FA Settings -->
+  
   <div class="modal-backdrop" id="adminManageModal">
     <div class="modal-card">
       <div class="modal-header">
@@ -794,7 +775,7 @@
       <div class="modal-body">
         <p>ขณะนี้คุณกำลังใช้งานใน <strong>Admin Mode</strong> สามารถจัดการความปลอดภัยของระบบและข้อมูลในตารางได้</p>
 
-        <!-- Admin-Only 2FA & Login Password Actions -->
+        
         <div class="admin-security-panel">
           <div class="sec-row">
             <div>
@@ -812,12 +793,12 @@
           </div>
         </div>
 
-        <form id="changePinForm" style="margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border-light);">
+        <form class="u-pin-form-sep" id="changePinForm">
           <div class="form-group">
             <label for="newAdminPinInput">ตั้งรหัสปลดล็อก Admin Mode ใหม่ (อย่างน้อย 4 ตัวอักษร)</label>
             <input type="password" id="newAdminPinInput" class="clean-input" minlength="4" placeholder="กรอกรหัสปลดล็อก Admin ใหม่หากต้องการเปลี่ยน">
           </div>
-          <div class="modal-footer" style="justify-content: space-between; margin-top: 14px;">
+          <div class="modal-footer u-between-mt14">
             <button type="button" class="btn-danger" id="logoutAdminBtn">ออกจากโหมด Admin</button>
             <button type="submit" class="cta-dark-pill">บันทึกรหัส Admin</button>
           </div>
@@ -826,7 +807,7 @@
     </div>
   </div>
 
-  <!-- Modal 6: Customize KPI Metric Cards -->
+  
   <div class="modal-backdrop" id="customizeCardsModal">
     <div class="modal-card">
       <div class="modal-header">
@@ -841,7 +822,7 @@
 
           <div class="slot-config-box">
             <div class="slot-config-title"><span class="status-tag tag-blue">การ์ดช่องที่ 2</span></div>
-            <div class="form-grid" style="margin-bottom: 0;">
+            <div class="form-grid u-mb-0">
               <div class="form-group">
                 <label for="cardSlot1ColSelect">คอลัมน์ (Column)</label>
                 <select id="cardSlot1ColSelect" class="clean-input"></select>
@@ -855,7 +836,7 @@
 
           <div class="slot-config-box">
             <div class="slot-config-title"><span class="status-tag tag-mint">การ์ดช่องที่ 3</span></div>
-            <div class="form-grid" style="margin-bottom: 0;">
+            <div class="form-grid u-mb-0">
               <div class="form-group">
                 <label for="cardSlot2ColSelect">คอลัมน์ (Column)</label>
                 <select id="cardSlot2ColSelect" class="clean-input"></select>
@@ -869,7 +850,7 @@
 
           <div class="slot-config-box">
             <div class="slot-config-title"><span class="status-tag tag-coral">การ์ดช่องที่ 4</span></div>
-            <div class="form-grid" style="margin-bottom: 0;">
+            <div class="form-grid u-mb-0">
               <div class="form-group">
                 <label for="cardSlot3ColSelect">คอลัมน์ (Column)</label>
                 <select id="cardSlot3ColSelect" class="clean-input"></select>
@@ -883,9 +864,9 @@
 
           <div class="modal-hint">สามารถเปลี่ยนทั้งคอลัมน์และค่าได้ทันทีบนการ์ดแต่ละใบโดยไม่ต้องเปิดหน้าต่างนี้ก็ได้เช่นกัน</div>
         </div>
-        <div class="modal-footer" style="justify-content: space-between;">
+        <div class="modal-footer u-justify-between">
           <button type="button" class="pill-outline-btn" id="resetCustomCardsBtn">ค่าเริ่มต้นอัตโนมัติ</button>
-          <div style="display: flex; gap: 8px;">
+          <div class="u-flex-gap8">
             <button type="button" class="pill-outline-btn" id="cancelCustomizeBtn">ยกเลิก</button>
             <button type="submit" class="cta-dark-pill">บันทึกการแสดงผล</button>
           </div>
@@ -894,7 +875,7 @@
     </div>
   </div>
 
-  <!-- Modal 7: Table Column Visibility Picker -->
+  
   <div class="modal-backdrop" id="columnPickerModal">
     <div class="modal-card">
       <div class="modal-header">
@@ -905,7 +886,7 @@
       </div>
       <div class="modal-body">
         <div class="col-picker-toolbar">
-          <input type="text" id="colPickerSearchInput" class="clean-input" placeholder="ค้นหาชื่อคอลัมน์..." style="flex: 1;">
+          <input type="text" id="colPickerSearchInput" class="clean-input u-flex-1" placeholder="ค้นหาชื่อคอลัมน์...">
           <button type="button" class="pill-outline-btn" id="selectAllColsBtn">เลือกทั้งหมด</button>
           <button type="button" class="pill-outline-btn" id="clearAllColsBtn">ล้างทั้งหมด</button>
         </div>
@@ -919,7 +900,7 @@
     </div>
   </div>
 
-  <!-- Modal 8: Admin-Only 2FA TOTP Setup (Scan with iPhone Passwords / Authenticator & Verify Code) -->
+  
   <div class="modal-backdrop" id="totpSetupModal">
     <div class="modal-card">
       <div class="modal-header">
@@ -944,15 +925,15 @@
             </div>
           </div>
 
-          <div class="form-group" style="margin-top: 14px;">
+          <div class="form-group u-mt-14">
             <label for="confirmSetupOtpInput">2. กรอกรหัส OTP 6 หลักที่ขึ้นบน iPhone ของคุณเพื่อยืนยันเปิดใช้งาน 2FA *</label>
             <input type="text" id="confirmSetupOtpInput" class="clean-input otp-code-input" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required placeholder="000000" autocomplete="one-time-code">
           </div>
-          <div class="modal-feedback" id="totpSetupFeedback" style="display: none;"></div>
+          <div class="modal-feedback" id="totpSetupFeedback"></div>
         </div>
-        <div class="modal-footer" style="justify-content: space-between;">
-          <button type="button" class="btn-danger" id="disable2faBtn" style="display: none;">ปิดใช้งาน 2FA</button>
-          <div style="display: flex; gap: 8px; margin-left: auto;">
+        <div class="modal-footer u-justify-between">
+          <button type="button" class="btn-danger" id="disable2faBtn">ปิดใช้งาน 2FA</button>
+          <div class="u-flex-gap8-ml-auto">
             <button type="button" class="pill-outline-btn" id="cancelTotpSetupBtn">ยกเลิก</button>
             <button type="submit" class="cta-dark-pill">ยืนยันและเปิดใช้งาน 2FA</button>
           </div>
@@ -961,7 +942,7 @@
     </div>
   </div>
 
-  <!-- Modal 9: Change Login Password -->
+  
   <div class="modal-backdrop" id="changeGatePassModal">
     <div class="modal-card modal-sm">
       <div class="modal-header">
@@ -973,7 +954,7 @@
       <form id="changeGatePassForm">
         <div class="modal-body">
           <p>เปลี่ยนรหัสผ่านสำหรับหน้าล็อกอินเข้าใช้งานระบบ (รหัสผ่านเริ่มต้นคือ <code>1234</code>)</p>
-          <div class="form-group" style="margin-bottom: 10px;">
+          <div class="form-group u-mb-10">
             <label for="currentGatePassInput">รหัสผ่านปัจจุบัน *</label>
             <input type="password" id="currentGatePassInput" class="clean-input" required placeholder="กรอกรหัสผ่านปัจจุบัน">
           </div>
@@ -981,7 +962,7 @@
             <label for="newGatePassInput">รหัสผ่านใหม่ (อย่างน้อย 4 ตัวอักษร) *</label>
             <input type="password" id="newGatePassInput" class="clean-input" required minlength="4" placeholder="กรอกรหัสผ่านใหม่">
           </div>
-          <div class="modal-feedback" id="changeGatePassFeedback" style="display: none;"></div>
+          <div class="modal-feedback" id="changeGatePassFeedback"></div>
         </div>
         <div class="modal-footer">
           <button type="button" class="pill-outline-btn" id="cancelChangeGatePassBtn">ยกเลิก</button>
@@ -991,9 +972,9 @@
     </div>
   </div>
 
-  <!-- Toast Notification -->
+  
   <div id="toastContainer" class="toast-container"></div>
 
-  <script src="app.js?v=20261126153621"></script>
+  <script src="app.js?v=20261129044124"></script>
 </body>
 </html>
