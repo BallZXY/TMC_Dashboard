@@ -1,3 +1,3 @@
 User-agent: *
 Disallow:
-Sitemap: https://ballzxy.github.io/TMC_Dashboard/sitemap.xml
+Sitemap: https://dashboard-tmc.netlify.app/sitemap.xml
