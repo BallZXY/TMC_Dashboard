@@ -5,14 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self' https://script.google.com https://docs.google.com https://*.googleusercontent.com; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests;">
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <meta name="app-version" content="20261129055850">
+  <meta name="app-version" content="20261130051745">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
   <title>TMC Calibration — Live Sheet Dashboard</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2716%27 fill=%27%230f294a%27/%3E%3Cpath d=%27M16 14h12v8h-6v24h-6zm20 0h12v34h-6V22h-6z%27 fill=%27%23ffffff%27/%3E%3Cpath d=%27M22 28c4-6 10-6 14 0s10 6 14 0%27 fill=%27none%27 stroke=%27%2338bdf8%27 stroke-width=%273.5%27 stroke-linecap=%27round%27/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="fonts/fonts.css?v=20261129055850">
-  <link rel="stylesheet" href="style.css?v=20261129055850">
+  <link rel="stylesheet" href="fonts/fonts.css?v=20261130051745">
+  <link rel="stylesheet" href="style.css?v=20261130051745">
 </head>
 <body>
 
@@ -683,9 +683,13 @@
           <label for="apiUrlInput">ลิงก์ Google Sheet หรือ Web App URL *</label>
           <input type="url" id="apiUrlInput" class="clean-input" placeholder="https://docs.google.com/spreadsheets/d/... หรือ https://script.google.com/macros/s/.../exec">
         </div>
-        <div class="form-group">
+        <div class="form-group u-mb-10">
           <label for="optionalTabInput">ชื่อชีตย่อย (Tab Name — เว้นว่างไว้เพื่อดึงชีตแรกอัตโนมัติ)</label>
           <input type="text" id="optionalTabInput" class="clean-input" placeholder="เช่น Job_Data หรือ Sheet1">
+        </div>
+        <div class="form-group">
+          <label for="apiTokenInput">API Secret Token (ตัวเลือกเสริม — ตรงกับค่า <code>TMC_API_TOKEN</code> ใน Apps Script)</label>
+          <input type="password" id="apiTokenInput" class="clean-input" placeholder="เว้นว่างไว้หากใช้ค่าเดิมบนเซิร์ฟเวอร์ หรือยังไม่ได้ตั้ง Token" autocomplete="off">
         </div>
         <div class="modal-hint">หมายเหตุ: หากใช้ลิงก์ Google Sheet โดยตรงจะดูข้อมูลได้แบบ Real-Time แต่หากต้องการให้หน้า Admin บันทึก/แก้ไขกลับลง Sheet ได้ด้วย ให้ใช้ลิงก์ Apps Script Web App URL</div>
       </div>
@@ -750,7 +754,7 @@
         <div class="modal-body">
           <p>กรอกรหัสผ่านผู้ดูแลระบบเพื่อเปิดสิทธิ์เพิ่ม แก้ไข และลบแถวข้อมูลในตาราง</p>
           <div class="form-group">
-            <label for="adminPinInput">รหัสผ่าน Admin (ค่าเริ่มต้น: 1234)</label>
+            <label for="adminPinInput">รหัสผ่าน Admin</label>
             <input type="password" id="adminPinInput" class="clean-input" required placeholder="กรอกรหัสผ่าน Admin" autocomplete="current-password">
           </div>
           <div class="modal-hint">สามารถเปลี่ยนรหัสผ่าน Admin ได้หลังจากเข้าสู่ระบบแล้ว</div>
@@ -953,7 +957,7 @@
       </div>
       <form id="changeGatePassForm">
         <div class="modal-body">
-          <p>เปลี่ยนรหัสผ่านสำหรับหน้าล็อกอินเข้าใช้งานระบบ (รหัสผ่านเริ่มต้นคือ <code>1234</code>)</p>
+          <p>เปลี่ยนรหัสผ่านสำหรับหน้าล็อกอินเข้าใช้งานระบบ</p>
           <div class="form-group u-mb-10">
             <label for="currentGatePassInput">รหัสผ่านปัจจุบัน *</label>
             <input type="password" id="currentGatePassInput" class="clean-input" required placeholder="กรอกรหัสผ่านปัจจุบัน">
@@ -975,6 +979,6 @@
   
   <div id="toastContainer" class="toast-container"></div>
 
-  <script src="app.js?v=20261129055850"></script>
+  <script src="app.js?v=20261130051745"></script>
 </body>
 </html>

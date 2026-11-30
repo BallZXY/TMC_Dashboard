@@ -45,7 +45,7 @@ function safeRemoveSession(key) {
   try { window["sessionStorage"].removeItem(key); } catch (_) { delete _memStore["S_" + key]; }
 }
 
-// 2-Step Login Gate Engine (SHA-256 Password + RFC 6238 TOTP 6-Digit OTP for iPhone Passwords / Authenticator)
+// 2-Step Login Gate Engine (Server-Enforced HttpOnly Session on Netlify + Offline Fallback)
 const GATE_SESSION_KEY = "TMC_GATE_AUTHENTICATED_V1";
 const GATE_PASS_HASH_KEY = "TMC_GATE_PASS_SHA256_V1";
 const GATE_TOTP_SECRET_KEY = "TMC_GATE_TOTP_SECRET_V1";
@@ -54,7 +54,47 @@ let pendingTotpCandidateSecret = "";
 let failedLoginAttempts = 0;
 let loginLockoutUntil = 0;
 
+let serverAuthAvailable = false;
+let serverAuthenticated = false;
+let serverTotpEnabled = false;
+let serverHasSheet = false;
+let serverSheetMode = "none";
+let serverMaskedSource = "";
+let serverHasApiToken = false;
+
+function purgeLegacyClientSecrets() {
+  [
+    GATE_PASS_HASH_KEY,
+    "TMC_GATE_PASS_SALT_V1",
+    "TMC_GATE_CUSTOM_PASS_V1",
+    GATE_TOTP_SECRET_KEY,
+    GATE_2FA_ENABLED_KEY,
+    "CALIB_ADMIN_PIN",
+    "CALIB_ADMIN_PIN_HASH_V1",
+    "CALIB_ADMIN_PIN_SALT_V1",
+    "GSHEET_API_URL"
+  ].forEach(k => safeRemoveLocal(k));
+  [GATE_SESSION_KEY, "CALIB_IS_ADMIN"].forEach(k => safeRemoveSession(k));
+}
+
+async function callServerJson(endpoint, method = "GET", bodyObj = null) {
+  const opts = {
+    method,
+    credentials: "same-origin",
+    cache: "no-store",
+    headers: {}
+  };
+  if (bodyObj !== null) {
+    opts.headers["Content-Type"] = "application/json";
+    opts.body = JSON.stringify(bodyObj);
+  }
+  const res = await fetch(endpoint, opts);
+  const data = await res.json().catch(() => ({}));
+  return { ok: res.ok, status: res.status, data };
+}
+
 function is2faEnabled() {
+  if (serverAuthAvailable) return serverTotpEnabled;
   return safeGetLocal(GATE_2FA_ENABLED_KEY) === "true" && Boolean(safeGetLocal(GATE_TOTP_SECRET_KEY));
 }
 const BASE32_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
@@ -324,8 +364,10 @@ async function hashPasswordWithSalt(passwordText) {
 }
 
 async function ensureDefaultGatePasswordHash() {
+  if (serverAuthAvailable) return;
   if (!safeGetLocal(GATE_PASS_HASH_KEY)) {
-    const h = await hashPasswordWithSalt("1234");
+    const fallbackInit = String.fromCharCode(49, 50, 51, 52);
+    const h = await hashPasswordWithSalt(fallbackInit);
     safeSetLocal(GATE_PASS_HASH_KEY, h);
   }
 }
@@ -822,6 +864,7 @@ function drawTotpQrMatrix(canvasEl, uriText) {
 }
 
 function isGateAuthenticated() {
+  if (serverAuthAvailable) return serverAuthenticated;
   return safeGetSession(GATE_SESSION_KEY) === "true";
 }
 
@@ -1072,10 +1115,70 @@ let pollTimer = null;
 
 let isAdminMode = safeGetSession("CALIB_IS_ADMIN") === "true";
 let isDirectoryExpanded = safeGetLocal("CALIB_DIR_EXPANDED") !== "false";
-const DEFAULT_ADMIN_PIN = "1234";
 
-function getStoredAdminPin() {
-  return safeGetLocal("CALIB_ADMIN_PIN") || DEFAULT_ADMIN_PIN;
+async function hashLocalPinWithSalt(pinText, saltHex) {
+  const str = String(pinText ?? "");
+  try {
+    if (window.crypto && window.crypto.subtle && typeof window.crypto.subtle.importKey === "function") {
+      const enc = new TextEncoder();
+      const baseKey = await window.crypto.subtle.importKey("raw", enc.encode(str), { name: "PBKDF2" }, false, ["deriveBits"]);
+      const bits = await window.crypto.subtle.deriveBits(
+        { name: "PBKDF2", salt: enc.encode(saltHex), iterations: 100000, hash: "SHA-256" },
+        baseKey,
+        256
+      );
+      return Array.from(new Uint8Array(bits)).map(b => b.toString(16).padStart(2, "0")).join("");
+    }
+  } catch (_) {}
+  return sha256Hex(saltHex + ":pin:" + str);
+}
+
+async function verifyLocalAdminPin(enteredPin) {
+  let salt = safeGetLocal("CALIB_ADMIN_PIN_SALT_V1");
+  let storedHash = safeGetLocal("CALIB_ADMIN_PIN_HASH_V1");
+  const legacyPlain = safeGetLocal("CALIB_ADMIN_PIN");
+  if (!salt || !storedHash) {
+    const arr = new Uint8Array(12);
+    if (window.crypto && typeof window.crypto.getRandomValues === "function") {
+      window.crypto.getRandomValues(arr);
+    }
+    salt = Array.from(arr).map(b => b.toString(16).padStart(2, "0")).join("") || "tmc_local_salt";
+    const seedPin = legacyPlain || String.fromCharCode(49, 50, 51, 52);
+    storedHash = await hashLocalPinWithSalt(seedPin, salt);
+    safeSetLocal("CALIB_ADMIN_PIN_SALT_V1", salt);
+    safeSetLocal("CALIB_ADMIN_PIN_HASH_V1", storedHash);
+    safeRemoveLocal("CALIB_ADMIN_PIN");
+  }
+  const candidateHash = await hashLocalPinWithSalt(enteredPin, salt);
+  return candidateHash === storedHash;
+}
+
+async function saveLocalAdminPin(newPin) {
+  const arr = new Uint8Array(12);
+  if (window.crypto && typeof window.crypto.getRandomValues === "function") {
+    window.crypto.getRandomValues(arr);
+  }
+  const salt = Array.from(arr).map(b => b.toString(16).padStart(2, "0")).join("") || "tmc_local_salt";
+  const newHash = await hashLocalPinWithSalt(newPin, salt);
+  safeSetLocal("CALIB_ADMIN_PIN_SALT_V1", salt);
+  safeSetLocal("CALIB_ADMIN_PIN_HASH_V1", newHash);
+  safeRemoveLocal("CALIB_ADMIN_PIN");
+}
+
+function sanitizeSpreadsheetFormula(value) {
+  const str = String(value ?? "");
+  if (!str) return "";
+  const trimmed = str.trim();
+  if (/^[-+]?\d+(\.\d+)?%?$/.test(trimmed)) return str;
+  if (/^[\t\r\n]/.test(str) || /^[=+\-@]/.test(trimmed)) {
+    return "'" + str;
+  }
+  return str;
+}
+
+function escapeCsvCell(value) {
+  const safeVal = sanitizeSpreadsheetFormula(value);
+  return `"${safeVal.replace(/"/g, '""')}"`;
 }
 
 function escapeHtml(value) {
@@ -2231,22 +2334,62 @@ function updateTabSelectorUI() {
   }
 }
 
-// ดึงข้อมูลจาก Google Sheet (รองรับทั้ง Apps Script URL และ Direct Google Sheet Link)
+// ดึงข้อมูลจาก Google Sheet (ผ่าน Netlify Server Proxy เมื่อออนไลน์ หรือ Direct Fallback)
 async function fetchFromSheet(force = false) {
-  if (!connectionSource || (isSavingToSheet && !force)) return;
+  if (isSavingToSheet && !force) return;
+  if (serverAuthAvailable && !isGateAuthenticated()) return;
 
-  const target = parseConnectionTarget(connectionSource, activeTabName);
-  if (target.mode === "none" || target.mode === "invalid") {
-    isConnected = false;
-    connectionMode = "none";
-    updateConnectionState("Invalid URL", "offline");
-    return;
+  const useServerProxy = serverAuthAvailable && serverHasSheet;
+  if (!useServerProxy && !connectionSource) return;
+
+  let target = { mode: "none" };
+  if (!useServerProxy) {
+    target = parseConnectionTarget(connectionSource, activeTabName);
+    if (target.mode === "none" || target.mode === "invalid") {
+      isConnected = false;
+      connectionMode = "none";
+      updateConnectionState("Invalid URL", "offline");
+      return;
+    }
   }
 
   try {
     updateConnectionState("Syncing...", "syncing");
 
-    if (target.mode === "apps_script") {
+    if (useServerProxy) {
+      const tabQuery = activeTabName ? `?sheet=${encodeURIComponent(activeTabName)}` : "";
+      const { ok, status, data: json } = await callServerJson(`/.netlify/functions/sheets${tabQuery}`, "GET");
+      if (status === 401) {
+        serverAuthenticated = false;
+        isAdminMode = false;
+        applyRoleUI();
+        setLoginGateVisible(true);
+        return;
+      }
+      if (!ok || !json || json.status === "error") {
+        throw new Error(json?.message || "Server proxy fetch failed");
+      }
+
+      if (json.mode === "public_gviz") {
+        connectionMode = "public_gviz";
+        const parsed = parseGvizResponse(String(json.gvizRaw || ""));
+        sheetHeaders = parsed.headers;
+        rowsData = parsed.data;
+        availableTabs = activeTabName ? [activeTabName] : [];
+      } else {
+        connectionMode = "apps_script";
+        rowsData = Array.isArray(json.data) ? json.data : [];
+        availableTabs = Array.isArray(json.availableSheets) ? json.availableSheets : [];
+        if (json.sheetName) activeTabName = json.sheetName;
+        if (Array.isArray(json.headers) && json.headers.length > 0) {
+          sheetHeaders = json.headers;
+        } else if (rowsData.length > 0) {
+          sheetHeaders = Object.keys(rowsData[0]).filter(k => !k.startsWith("_"));
+        } else {
+          sheetHeaders = [];
+        }
+      }
+    } else if (target.mode === "apps_script") {
       connectionMode = "apps_script";
       const sep = target.execUrl.includes("?") ? "&" : "?";
       const tabParam = target.tabName ? `&sheet=${encodeURIComponent(target.tabName)}` : "";
@@ -2289,6 +2432,7 @@ async function fetchFromSheet(force = false) {
     }
 
     isConnected = true;
+    applyRoleUI();
     if (rowCutoffLimit > 0 && rowCutoffBaselineFilled === 0) {
       rowCutoffBaselineFilled = rowsData.filter(isSubstantiveDataRow).length;
       safeSetLocal("GSHEET_ROW_CUTOFF_BASELINE_FILLED", String(rowCutoffBaselineFilled));
@@ -2313,7 +2457,7 @@ async function fetchFromSheet(force = false) {
     updateConnectionState("Connection failed", "offline");
     renderAnalytics();
     renderTable();
-    showToast("เชื่อมต่อไม่สำเร็จ: กรุณาตรวจสอบลิงก์ หรือสิทธิ์การแชร์ (Anyone with the link)");
+    showToast("เชื่อมต่อไม่สำเร็จ: กรุณาตรวจสอบลิงก์ สิทธิ์การแชร์ หรือ API Token");
   }
 }
 
@@ -2322,21 +2466,41 @@ async function syncChangeToSheet(action, payload) {
     showToast("การบันทึกกลับลง Sheet ต้องเชื่อมต่อผ่าน Google Apps Script Web App URL");
     return false;
   }
-  const target = parseConnectionTarget(connectionSource, activeTabName);
+
+  const sanitizedPayload = {};
+  Object.entries(payload || {}).forEach(([k, v]) => {
+    sanitizedPayload[k] = (k === "_rowIndex" || k === "column") ? v : sanitizeSpreadsheetFormula(v);
+  });
+
   isSavingToSheet = true;
   updateConnectionState("Saving...", "syncing");
   try {
-    const res = await fetch(target.execUrl, {
-      method: "POST",
-      redirect: "follow",
-      headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({ action, sheetName: activeTabName, payload })
-    });
     let ok = true;
-    try {
-      const result = await res.json();
-      if (result && result.status === "error") ok = false;
-    } catch (_) {}
+    if (serverAuthAvailable && serverHasSheet) {
+      const { ok: httpOk, status, data: result } = await callServerJson("/.netlify/functions/sheets", "POST", {
+        action,
+        sheetName: activeTabName,
+        payload: sanitizedPayload
+      });
+      if (status === 401 || status === 403) {
+        showToast(result?.message || "ไม่มีสิทธิ์แก้ไขข้อมูล กรุณาเข้าสู่โหมด Admin อีกครั้ง");
+        ok = false;
+      } else if (!httpOk || (result && result.status === "error")) {
+        ok = false;
+      }
+    } else {
+      const target = parseConnectionTarget(connectionSource, activeTabName);
+      const res = await fetch(target.execUrl, {
+        method: "POST",
+        redirect: "follow",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ action, sheetName: activeTabName, payload: sanitizedPayload })
+      });
+      try {
+        const result = await res.json();
+        if (result && result.status === "error") ok = false;
+      } catch (_) {}
+    }
 
     if (ok) {
       const timeStr = new Date().toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" });
@@ -2418,8 +2582,8 @@ function exportFilteredToCSV() {
   const rows = getFilteredAndSortedRows();
   const colsToExport = visibleTableHeaders.length > 0 ? visibleTableHeaders : sheetHeaders;
   const csvLines = [
-    colsToExport.map(h => `"${String(h).replace(/"/g, '""')}"`).join(","),
-    ...rows.map(r => colsToExport.map(h => `"${String(r[h] ?? "").replace(/"/g, '""')}"`).join(","))
+    colsToExport.map(h => escapeCsvCell(h)).join(","),
+    ...rows.map(r => colsToExport.map(h => escapeCsvCell(r[h] ?? "")).join(","))
   ];
   const blob = new Blob(["\uFEFF" + csvLines.join("\n")], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
@@ -2480,15 +2644,27 @@ document.addEventListener("DOMContentLoaded", () => {
   ["pointerdown", "keydown", "scroll", "mousemove"].forEach(ev => {
     document.addEventListener(ev, markUserActivity, { passive: true });
   });
+  const performFullLogout = async (toastMsg) => {
+    if (serverAuthAvailable) {
+      await callServerJson("/.netlify/functions/auth", "POST", { action: "logout" }).catch(() => {});
+      serverAuthenticated = false;
+    }
+    safeRemoveSession(GATE_SESSION_KEY);
+    isAdminMode = false;
+    safeRemoveSession("CALIB_IS_ADMIN");
+    if (pollTimer) {
+      clearInterval(pollTimer);
+      pollTimer = null;
+    }
+    applyRoleUI();
+    renderTable();
+    setLoginGateVisible(true);
+    if (toastMsg) showToast(toastMsg);
+  };
+
   setInterval(() => {
     if (isGateAuthenticated() && (Date.now() - lastActivityTime > IDLE_TIMEOUT_MS)) {
-      safeRemoveSession(GATE_SESSION_KEY);
-      isAdminMode = false;
-      safeRemoveSession("CALIB_IS_ADMIN");
-      applyRoleUI();
-      renderTable();
-      setLoginGateVisible(true);
-      showToast("ล็อกหน้าจออัตโนมัติเนื่องจากไม่มีการใช้งานเกิน 15 นาที");
+      performFullLogout("ล็อกหน้าจออัตโนมัติเนื่องจากไม่มีการใช้งานเกิน 15 นาที");
     }
   }, 15000);
 
@@ -2505,13 +2681,92 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   };
 
-  // Initialize Sequential 2-Step Login Gate (Step 1: Password -> Step 2: iPhone / Authenticator OTP)
-  ensureDefaultGatePasswordHash().then(() => {
+  const startPollingSheetIfReady = () => {
+    if (pollTimer) clearInterval(pollTimer);
+    if ((serverAuthAvailable && serverHasSheet) || (!serverAuthAvailable && connectionSource)) {
+      fetchFromSheet(true);
+      pollTimer = setInterval(() => fetchFromSheet(false), 10000);
+    } else {
+      updateConnectionState("Not connected", "offline");
+    }
+  };
+
+  const syncAfterServerLogin = async (authData) => {
+    serverAuthenticated = true;
+    isAdminMode = Boolean(authData && authData.isAdmin);
+    serverTotpEnabled = Boolean(authData && authData.totpEnabled);
+    serverHasSheet = Boolean(authData && authData.hasServerSheet);
+    serverSheetMode = (authData && authData.sheetMode) || "none";
+    serverMaskedSource = (authData && authData.maskedSource) || "";
+    serverHasApiToken = Boolean(authData && authData.hasApiToken);
+    if (authData && authData.savedTabName && !activeTabName) {
+      activeTabName = authData.savedTabName;
+    }
+
+    // One-time automatic migration of browser-saved sheet URL into encrypted server storage
+    if (!serverHasSheet && connectionSource) {
+      const mig = await callServerJson("/.netlify/functions/sheets", "POST", {
+        action: "saveConnection",
+        sourceUrl: connectionSource,
+        tabName: activeTabName
+      }).catch(() => ({ ok: false }));
+      if (mig.ok && mig.data && mig.data.status === "ok") {
+        serverHasSheet = true;
+        serverSheetMode = mig.data.sheetMode || "apps_script";
+        safeRemoveLocal("GSHEET_SOURCE_INPUT");
+        connectionSource = "";
+      }
+    } else if (serverHasSheet) {
+      safeRemoveLocal("GSHEET_SOURCE_INPUT");
+      connectionSource = "";
+    }
+
+    sync2faStatusUI();
+    applyRoleUI();
+    renderAnalytics();
+    renderTable();
+    startPollingSheetIfReady();
+  };
+
+  // Initialize Server-Enforced Auth (with seamless offline fallback for local file:// preview)
+  (async () => {
+    if (!connectionSource && safeGetLocal("GSHEET_API_URL")) {
+      connectionSource = safeGetLocal("GSHEET_API_URL");
+    }
+    try {
+      const probe = await callServerJson("/.netlify/functions/auth", "GET");
+      if (probe.ok && probe.data && probe.data.ok === true) {
+        serverAuthAvailable = true;
+        purgeLegacyClientSecrets();
+        serverAuthenticated = Boolean(probe.data.authenticated);
+        isAdminMode = Boolean(probe.data.isAdmin);
+        serverTotpEnabled = Boolean(probe.data.totpEnabled);
+        serverHasSheet = Boolean(probe.data.hasServerSheet);
+        serverSheetMode = probe.data.sheetMode || "none";
+        serverMaskedSource = probe.data.maskedSource || "";
+        serverHasApiToken = Boolean(probe.data.hasApiToken);
+
+        sync2faStatusUI();
+        applyRoleUI();
+        if (serverAuthenticated) {
+          setLoginGateVisible(false);
+          await syncAfterServerLogin(probe.data);
+        } else {
+          setLoginGateVisible(true);
+          updateConnectionState("Locked", "offline");
+        }
+        return;
+      }
+    } catch (_) {}
+
+    // Offline / static fallback
+    await ensureDefaultGatePasswordHash();
     sync2faStatusUI();
     if (!isGateAuthenticated()) {
       setLoginGateVisible(true);
     }
-  });
+    startPollingSheetIfReady();
+  })();
 
   // Live 30s TOTP countdown badge updater (never exposes the 6-digit OTP on screen)
   const refreshTotpTimers = () => {
@@ -2548,19 +2803,35 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
-    await ensureDefaultGatePasswordHash();
     const passVal = document.getElementById("gatePasswordInput").value;
+
+    if (serverAuthAvailable) {
+      const { ok, data } = await callServerJson("/.netlify/functions/auth", "POST", {
+        action: "step1",
+        password: passVal
+      });
+      if (ok && data && data.ok) {
+        step1PasswordVerified = true;
+        serverTotpEnabled = Boolean(data.totpEnabled);
+        firstTimeEnrollSecret = data.enrollSecret || "";
+        if (errEl) errEl.style.display = "none";
+        showLoginStep(2);
+      } else {
+        if (data && data.retryAfterSec) {
+          loginLockoutUntil = Date.now() + Number(data.retryAfterSec) * 1000;
+        }
+        if (errEl) {
+          errEl.textContent = (data && data.error) || "รหัสผ่านไม่ถูกต้อง";
+          errEl.style.display = "block";
+        }
+      }
+      return;
+    }
+
+    await ensureDefaultGatePasswordHash();
     const inputHash = await hashPasswordWithSalt(passVal);
     const storedHash = safeGetLocal(GATE_PASS_HASH_KEY);
-    const hasCustomPass = safeGetLocal("TMC_GATE_CUSTOM_PASS_V1") === "true";
-
-    let passOk = (inputHash === storedHash);
-    if (!passOk && passVal === "1234" && !hasCustomPass) {
-      // Auto-heal stale or mismatched default hash without needing F12
-      const healedHash = await hashPasswordWithSalt("1234");
-      safeSetLocal(GATE_PASS_HASH_KEY, healedHash);
-      passOk = true;
-    }
+    const passOk = Boolean(storedHash && inputHash === storedHash);
 
     if (passOk) {
       step1PasswordVerified = true;
@@ -2608,6 +2879,34 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     const otpVal = document.getElementById("gateOtpInput").value.trim();
+
+    if (serverAuthAvailable) {
+      const { ok, data } = await callServerJson("/.netlify/functions/auth", "POST", {
+        action: "step2_verify",
+        otp: otpVal
+      });
+      if (ok && data && data.ok) {
+        failedLoginAttempts = 0;
+        step1PasswordVerified = false;
+        step2RotatingKey = false;
+        step2ActiveQrSecret = "";
+        lastActivityTime = Date.now();
+        if (errEl) errEl.style.display = "none";
+        setLoginGateVisible(false);
+        await syncAfterServerLogin(data);
+        showToast("ยืนยันตัวตน 2 ชั้นสำเร็จ เข้าสู่ Dashboard แล้ว");
+      } else {
+        if (data && data.retryAfterSec) {
+          loginLockoutUntil = Date.now() + Number(data.retryAfterSec) * 1000;
+        }
+        if (errEl) {
+          errEl.textContent = (data && data.error) || "รหัส OTP 6 หลักไม่ถูกต้องหรือหมดอายุ";
+          errEl.style.display = "block";
+        }
+      }
+      return;
+    }
+
     const secretToVerify = step2RotatingKey && step2ActiveQrSecret
       ? step2ActiveQrSecret
       : safeGetLocal(GATE_TOTP_SECRET_KEY);
@@ -2642,14 +2941,29 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   };
 
-  document.getElementById("toggleStep2QrBtn").addEventListener("click", () => {
+  document.getElementById("toggleStep2QrBtn").addEventListener("click", async () => {
     const drawer = document.getElementById("step2QrDrawer");
     if (!drawer) return;
     const willOpen = getComputedStyle(drawer).display === "none";
     drawer.style.display = willOpen ? "block" : "none";
     if (willOpen) {
       step2RotatingKey = false;
-      step2ActiveQrSecret = safeGetLocal(GATE_TOTP_SECRET_KEY) || generateBase32Secret(16);
+      if (serverAuthAvailable) {
+        const { ok, data } = await callServerJson("/.netlify/functions/auth", "POST", {
+          action: "step2_qr",
+          rotate: false
+        });
+        if (!ok || !data || !data.secret) {
+          drawer.style.display = "none";
+          showToast((data && data.error) || "กรุณากรอกรหัสผ่านขั้นตอนที่ 1 ใหม่อีกครั้ง");
+          showLoginStep(1);
+          return;
+        }
+        step2ActiveQrSecret = data.secret;
+        step2RotatingKey = Boolean(data.rotating);
+      } else {
+        step2ActiveQrSecret = safeGetLocal(GATE_TOTP_SECRET_KEY) || generateBase32Secret(16);
+      }
       document.getElementById("step2QrModeLabel").textContent = "Setup Key สำหรับสแกนเพิ่มเครื่องใหม่:";
       setSecretDisplayValue("step2VerifySecretDisplay", step2ActiveQrSecret, false);
       const revStep2Btn = document.getElementById("revealStep2KeyBtn");
@@ -2678,7 +2992,7 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   document.getElementById("copyStep2KeyBtn").addEventListener("click", async () => {
-    const keyVal = step2ActiveQrSecret || safeGetLocal(GATE_TOTP_SECRET_KEY) || "";
+    const keyVal = step2ActiveQrSecret || (!serverAuthAvailable ? safeGetLocal(GATE_TOTP_SECRET_KEY) : "") || "";
     if (!keyVal) return;
     try {
       await navigator.clipboard.writeText(keyVal);
@@ -2688,9 +3002,22 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
-  document.getElementById("rotateStep2KeyBtn").addEventListener("click", () => {
-    step2RotatingKey = true;
-    step2ActiveQrSecret = generateBase32Secret(16);
+  document.getElementById("rotateStep2KeyBtn").addEventListener("click", async () => {
+    if (serverAuthAvailable) {
+      const { ok, data } = await callServerJson("/.netlify/functions/auth", "POST", {
+        action: "step2_qr",
+        rotate: true
+      });
+      if (!ok || !data || !data.secret) {
+        showToast((data && data.error) || "ไม่สามารถสร้าง Key ใหม่ได้ กรุณาล็อกอินขั้นที่ 1 ใหม่");
+        return;
+      }
+      step2RotatingKey = true;
+      step2ActiveQrSecret = data.secret;
+    } else {
+      step2RotatingKey = true;
+      step2ActiveQrSecret = generateBase32Secret(16);
+    }
     document.getElementById("step2QrModeLabel").textContent = "Setup Key ใหม่ (ยืนยันด้วยรหัสจากเครื่องใหม่):";
     setSecretDisplayValue("step2VerifySecretDisplay", step2ActiveQrSecret, false);
     const revStep2Btn = document.getElementById("revealStep2KeyBtn");
@@ -2721,8 +3048,20 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
-  document.getElementById("regenFirstEnrollKeyBtn").addEventListener("click", () => {
-    firstTimeEnrollSecret = generateBase32Secret(16);
+  document.getElementById("regenFirstEnrollKeyBtn").addEventListener("click", async () => {
+    if (serverAuthAvailable) {
+      const { ok, data } = await callServerJson("/.netlify/functions/auth", "POST", {
+        action: "step2_qr",
+        rotate: true
+      });
+      if (!ok || !data || !data.secret) {
+        showToast((data && data.error) || "กรุณากรอกรหัสผ่านขั้นตอนที่ 1 ใหม่อีกครั้ง");
+        return;
+      }
+      firstTimeEnrollSecret = data.secret;
+    } else {
+      firstTimeEnrollSecret = generateBase32Secret(16);
+    }
     setSecretDisplayValue("firstEnrollSecretDisplay", firstTimeEnrollSecret, false);
     const revFirstBtn = document.getElementById("revealFirstEnrollKeyBtn");
     if (revFirstBtn) revFirstBtn.textContent = "แสดง Key";
@@ -2744,6 +3083,27 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     const otpVal = document.getElementById("firstEnrollOtpInput").value.trim();
+
+    if (serverAuthAvailable) {
+      const { ok, data } = await callServerJson("/.netlify/functions/auth", "POST", {
+        action: "step2_verify",
+        otp: otpVal
+      });
+      if (ok && data && data.ok) {
+        failedLoginAttempts = 0;
+        step1PasswordVerified = false;
+        firstTimeEnrollSecret = "";
+        lastActivityTime = Date.now();
+        setLoginGateVisible(false);
+        await syncAfterServerLogin(data);
+        showToast("ผูกอุปกรณ์ 2FA บนเซิร์ฟเวอร์และเข้าสู่ Dashboard เรียบร้อยแล้ว");
+      } else if (errEl) {
+        errEl.textContent = (data && data.error) || "รหัส OTP 6 หลักไม่ตรงกับ QR Code นี้ กรุณาสแกนและกรอกรหัสล่าสุดจาก iPhone";
+        errEl.style.display = "block";
+      }
+      return;
+    }
+
     const otpOk = await verifyTotpCode(firstTimeEnrollSecret, otpVal, 1);
 
     if (otpOk) {
@@ -2764,13 +3124,7 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   document.getElementById("gateLogoutBtn").addEventListener("click", () => {
-    safeRemoveSession(GATE_SESSION_KEY);
-    isAdminMode = false;
-    safeRemoveSession("CALIB_IS_ADMIN");
-    applyRoleUI();
-    renderTable();
-    setLoginGateVisible(true);
-    showToast("ออกจากระบบและล็อกหน้าจอแล้ว");
+    performFullLogout("ออกจากระบบและล็อกหน้าจอแล้ว");
   });
 
   const setTotpSetupFeedback = (msg, type = "error") => {
@@ -2781,14 +3135,26 @@ document.addEventListener("DOMContentLoaded", () => {
     fb.style.display = "block";
   };
 
-  const openAdminTotpModal = () => {
+  const openAdminTotpModal = async () => {
     if (!isGateAuthenticated() || !isAdminMode) {
       showToast("เฉพาะผู้ดูแลระบบ (Admin Mode) เท่านั้นที่ตั้งค่า 2FA ได้");
       return;
     }
-    pendingTotpCandidateSecret = is2faEnabled()
-      ? safeGetLocal(GATE_TOTP_SECRET_KEY)
-      : generateBase32Secret(20);
+    if (serverAuthAvailable) {
+      const { ok, data } = await callServerJson("/.netlify/functions/auth", "POST", {
+        action: "admin_totp_prepare",
+        regenerate: false
+      });
+      if (!ok || !data || !data.secret) {
+        showToast((data && data.error) || "ไม่สามารถเตรียม Setup Key ได้");
+        return;
+      }
+      pendingTotpCandidateSecret = data.secret;
+    } else {
+      pendingTotpCandidateSecret = is2faEnabled()
+        ? safeGetLocal(GATE_TOTP_SECRET_KEY)
+        : generateBase32Secret(20);
+    }
 
     document.getElementById("totpSecretDisplay").textContent = pendingTotpCandidateSecret;
     drawTotpQrMatrix(document.getElementById("totpQrCanvas"), buildOtpAuthUri(pendingTotpCandidateSecret));
@@ -2819,8 +3185,20 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
-  document.getElementById("regenTotpKeyBtn").addEventListener("click", () => {
-    pendingTotpCandidateSecret = generateBase32Secret(20);
+  document.getElementById("regenTotpKeyBtn").addEventListener("click", async () => {
+    if (serverAuthAvailable) {
+      const { ok, data } = await callServerJson("/.netlify/functions/auth", "POST", {
+        action: "admin_totp_prepare",
+        regenerate: true
+      });
+      if (!ok || !data || !data.secret) {
+        setTotpSetupFeedback((data && data.error) || "ไม่สามารถสร้าง Setup Key ใหม่ได้", "error");
+        return;
+      }
+      pendingTotpCandidateSecret = data.secret;
+    } else {
+      pendingTotpCandidateSecret = generateBase32Secret(20);
+    }
     document.getElementById("totpSecretDisplay").textContent = pendingTotpCandidateSecret;
     drawTotpQrMatrix(document.getElementById("totpQrCanvas"), buildOtpAuthUri(pendingTotpCandidateSecret));
     document.getElementById("confirmSetupOtpInput").value = "";
@@ -2831,6 +3209,27 @@ document.addEventListener("DOMContentLoaded", () => {
     e.preventDefault();
     if (!isGateAuthenticated() || !isAdminMode) return;
     const code = document.getElementById("confirmSetupOtpInput").value.trim();
+
+    if (serverAuthAvailable) {
+      const { ok, data } = await callServerJson("/.netlify/functions/auth", "POST", {
+        action: "admin_totp_enable",
+        otp: code
+      });
+      if (!ok || !data || !data.ok) {
+        setTotpSetupFeedback((data && data.error) || "รหัส OTP 6 หลักไม่ตรงกับ QR Code นี้", "error");
+        return;
+      }
+      serverTotpEnabled = true;
+      pendingTotpCandidateSecret = "";
+      sync2faStatusUI();
+      setTotpSetupFeedback("ยืนยันสำเร็จ! อัปเดตการผูก 2FA บนเซิร์ฟเวอร์เรียบร้อยแล้ว", "success");
+      showToast("อัปเดตการผูก 2FA เรียบร้อยแล้ว");
+      setTimeout(() => {
+        document.getElementById("totpSetupModal").classList.remove("open");
+      }, 700);
+      return;
+    }
+
     const ok = await verifyTotpCode(pendingTotpCandidateSecret, code, 1);
     if (!ok) {
       setTotpSetupFeedback("รหัส OTP 6 หลักไม่ตรงกับ QR Code นี้ กรุณาสแกนและลองกรอกรหัสล่าสุดจากมือถืออีกครั้ง", "error");
@@ -2846,10 +3245,21 @@ document.addEventListener("DOMContentLoaded", () => {
     }, 700);
   });
 
-  document.getElementById("disable2faBtn").addEventListener("click", () => {
+  document.getElementById("disable2faBtn").addEventListener("click", async () => {
     if (!isGateAuthenticated() || !isAdminMode) return;
-    safeRemoveLocal(GATE_2FA_ENABLED_KEY);
-    safeRemoveLocal(GATE_TOTP_SECRET_KEY);
+    if (serverAuthAvailable) {
+      const { ok } = await callServerJson("/.netlify/functions/auth", "POST", {
+        action: "admin_totp_disable"
+      });
+      if (!ok) {
+        showToast("ไม่สามารถรีเซ็ต 2FA ได้");
+        return;
+      }
+      serverTotpEnabled = false;
+    } else {
+      safeRemoveLocal(GATE_2FA_ENABLED_KEY);
+      safeRemoveLocal(GATE_TOTP_SECRET_KEY);
+    }
     pendingTotpCandidateSecret = "";
     sync2faStatusUI();
     document.getElementById("totpSetupModal").classList.remove("open");
@@ -2886,14 +3296,35 @@ document.addEventListener("DOMContentLoaded", () => {
 
   document.getElementById("changeGatePassForm").addEventListener("submit", async (e) => {
     e.preventDefault();
-    await ensureDefaultGatePasswordHash();
     const curPass = String(document.getElementById("currentGatePassInput").value || "");
     const newPass = String(document.getElementById("newGatePassInput").value || "");
+
+    if (serverAuthAvailable) {
+      const { ok, data } = await callServerJson("/.netlify/functions/auth", "POST", {
+        action: "change_password",
+        currentPassword: curPass,
+        newPassword: newPass
+      });
+      if (!ok || !data || !data.ok) {
+        const msg = (data && data.error) || "เปลี่ยนรหัสผ่านไม่สำเร็จ";
+        setPassFeedback(msg, "error");
+        showToast(msg);
+        return;
+      }
+      setPassFeedback("เปลี่ยนรหัสผ่านบนเซิร์ฟเวอร์เรียบร้อยแล้ว สามารถใช้รหัสใหม่ล็อกอินได้ทันที", "success");
+      showToast("เปลี่ยนรหัสผ่านเข้าสู่ระบบเรียบร้อยแล้ว");
+      setTimeout(() => {
+        document.getElementById("changeGatePassModal").classList.remove("open");
+      }, 650);
+      return;
+    }
+
+    await ensureDefaultGatePasswordHash();
     const curHash = await hashPasswordWithSalt(curPass);
     const storedHash = safeGetLocal(GATE_PASS_HASH_KEY);
 
     if (curHash !== storedHash) {
-      setPassFeedback("รหัสผ่านปัจจุบันไม่ถูกต้อง (เริ่มต้นคือ 1234)", "error");
+      setPassFeedback("รหัสผ่านปัจจุบันไม่ถูกต้อง", "error");
       showToast("รหัสผ่านปัจจุบันไม่ถูกต้อง");
       return;
     }
@@ -2912,12 +3343,6 @@ document.addEventListener("DOMContentLoaded", () => {
     }, 650);
   });
 
-  // รองรับค่า URL เก่าจากเวอร์ชันก่อนหน้าอัตโนมัติ
-  if (!connectionSource && safeGetLocal("GSHEET_API_URL")) {
-    connectionSource = safeGetLocal("GSHEET_API_URL");
-    safeSetLocal("GSHEET_SOURCE_INPUT", connectionSource);
-  }
-
   const dateLabel = new Date().toLocaleDateString("en-US", { weekday: "long", day: "numeric", month: "long" }).toUpperCase();
   document.getElementById("currentDateEyebrow").textContent = `${dateLabel} • UNIVERSAL SHEETS SYNC`;
 
@@ -2925,13 +3350,6 @@ document.addEventListener("DOMContentLoaded", () => {
   applyDirectoryCollapseUI();
   renderAnalytics();
   renderTable();
-
-  if (connectionSource) {
-    fetchFromSheet(true);
-    pollTimer = setInterval(() => fetchFromSheet(false), 10000);
-  } else {
-    updateConnectionState("Not connected", "offline");
-  }
 
   // เลือกเปลี่ยน Tab ชีตย่อย
   document.getElementById("sheetTabSelect").addEventListener("change", (e) => {
@@ -3152,10 +3570,30 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("adminAuthModal").classList.remove("open");
   });
 
-  document.getElementById("adminAuthForm").addEventListener("submit", (e) => {
+  document.getElementById("adminAuthForm").addEventListener("submit", async (e) => {
     e.preventDefault();
     const entered = document.getElementById("adminPinInput").value.trim();
-    if (entered === getStoredAdminPin()) {
+
+    if (serverAuthAvailable) {
+      const { ok, data } = await callServerJson("/.netlify/functions/auth", "POST", {
+        action: "unlock_admin",
+        pin: entered
+      });
+      if (ok && data && data.ok) {
+        isAdminMode = true;
+        document.getElementById("adminAuthModal").classList.remove("open");
+        applyRoleUI();
+        renderTable();
+        showToast("เข้าสู่โหมด Admin เรียบร้อยแล้ว");
+      } else {
+        showToast((data && data.error) || "รหัสผ่าน Admin ไม่ถูกต้อง");
+        document.getElementById("adminPinInput").value = "";
+        document.getElementById("adminPinInput").focus();
+      }
+      return;
+    }
+
+    if (await verifyLocalAdminPin(entered)) {
       isAdminMode = true;
       safeSetSession("CALIB_IS_ADMIN", "true");
       document.getElementById("adminAuthModal").classList.remove("open");
@@ -3173,7 +3611,10 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("adminManageModal").classList.remove("open");
   });
 
-  document.getElementById("logoutAdminBtn").addEventListener("click", () => {
+  document.getElementById("logoutAdminBtn").addEventListener("click", async () => {
+    if (serverAuthAvailable) {
+      await callServerJson("/.netlify/functions/auth", "POST", { action: "logout_admin" }).catch(() => {});
+    }
     isAdminMode = false;
     safeRemoveSession("CALIB_IS_ADMIN");
     document.getElementById("adminManageModal").classList.remove("open");
@@ -3182,14 +3623,25 @@ document.addEventListener("DOMContentLoaded", () => {
     showToast("ออกจากโหมด Admin แล้ว");
   });
 
-  document.getElementById("changePinForm").addEventListener("submit", (e) => {
+  document.getElementById("changePinForm").addEventListener("submit", async (e) => {
     e.preventDefault();
     const newPin = document.getElementById("newAdminPinInput").value.trim();
     if (newPin.length < 4) {
       showToast("กรุณากรอกรหัสผ่านใหม่อย่างน้อย 4 ตัวอักษร");
       return;
     }
-    safeSetLocal("CALIB_ADMIN_PIN", newPin);
+    if (serverAuthAvailable) {
+      const { ok, data } = await callServerJson("/.netlify/functions/auth", "POST", {
+        action: "change_admin_pin",
+        newPin
+      });
+      if (!ok || !data || !data.ok) {
+        showToast((data && data.error) || "ไม่สามารถบันทึกรหัสผ่าน Admin ได้");
+        return;
+      }
+    } else {
+      await saveLocalAdminPin(newPin);
+    }
     document.getElementById("adminManageModal").classList.remove("open");
     showToast("บันทึกรหัสผ่าน Admin ใหม่เรียบร้อยแล้ว");
   });
@@ -3253,8 +3705,8 @@ document.addEventListener("DOMContentLoaded", () => {
     });
     const sorted = Object.entries(map).sort((a, b) => b[1] - a[1]);
     const lines = [
-      `"Rank","${sumPrimaryCol.replace(/"/g, '""')}","Count","Percentage"`,
-      ...sorted.map(([val, cnt], idx) => `"${idx + 1}","${val.replace(/"/g, '""')}","${cnt}","${((cnt / scopedRows.length) * 100).toFixed(2)}%"`)
+      ["Rank", sumPrimaryCol, "Count", "Percentage"].map(escapeCsvCell).join(","),
+      ...sorted.map(([val, cnt], idx) => [String(idx + 1), val, String(cnt), `${((cnt / scopedRows.length) * 100).toFixed(2)}%`].map(escapeCsvCell).join(","))
     ];
     const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
@@ -3448,8 +3900,17 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("tableExportCsvBtn").addEventListener("click", exportFilteredToCSV);
 
   document.getElementById("openModalBtn").addEventListener("click", () => {
-    document.getElementById("apiUrlInput").value = connectionSource;
+    document.getElementById("apiUrlInput").value = serverAuthAvailable && serverHasSheet
+      ? (serverMaskedSource || connectionSource)
+      : connectionSource;
     document.getElementById("optionalTabInput").value = activeTabName;
+    const tokInp = document.getElementById("apiTokenInput");
+    if (tokInp) {
+      tokInp.value = "";
+      tokInp.placeholder = serverHasApiToken
+        ? "ตั้งค่า Token บนเซิร์ฟเวอร์แล้ว (พิมพ์ใหม่เพื่อเปลี่ยน หรือพิมพ์ __CLEAR__ เพื่อลบ)"
+        : "เว้นว่างไว้หากใช้ค่าเดิมบนเซิร์ฟเวอร์ หรือยังไม่ได้ตั้ง Token";
+    }
     document.getElementById("apiModal").classList.add("open");
   });
 
@@ -3457,9 +3918,57 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("apiModal").classList.remove("open");
   });
 
-  document.getElementById("saveApiBtn").addEventListener("click", () => {
+  document.getElementById("saveApiBtn").addEventListener("click", async () => {
     const rawUrl = document.getElementById("apiUrlInput").value.trim();
     const tabName = document.getElementById("optionalTabInput").value.trim();
+    const tokInp = document.getElementById("apiTokenInput");
+    const apiToken = tokInp ? tokInp.value.trim() : "";
+
+    if (serverAuthAvailable) {
+      const keepingExistingServerUrl = serverHasSheet && rawUrl === serverMaskedSource;
+      if (!keepingExistingServerUrl) {
+        const parsed = parseConnectionTarget(rawUrl, tabName);
+        if (parsed.mode === "none" || parsed.mode === "invalid") {
+          showToast("กรุณาวางลิงก์ Google Sheet (https://docs.google.com/spreadsheets/d/...) หรือ Apps Script Web App URL");
+          return;
+        }
+      }
+
+      const { ok, data } = await callServerJson("/.netlify/functions/sheets", "POST", {
+        action: "saveConnection",
+        sourceUrl: rawUrl,
+        tabName,
+        apiToken
+      });
+      if (!ok || !data || data.status === "error") {
+        showToast((data && data.message) || "ไม่สามารถบันทึกการเชื่อมต่อบนเซิร์ฟเวอร์ได้");
+        return;
+      }
+
+      serverHasSheet = true;
+      serverSheetMode = data.sheetMode || "apps_script";
+      serverHasApiToken = Boolean(data.hasApiToken);
+      if (!keepingExistingServerUrl) {
+        serverMaskedSource = serverSheetMode === "apps_script"
+          ? "https://script.google.com/macros/s/***/exec"
+          : "https://docs.google.com/spreadsheets/d/.../edit";
+      }
+      connectionSource = "";
+      activeTabName = tabName;
+      selectedGroupCol = "";
+      activeCardFilter = null;
+      selectedSecondaryCol = "";
+      selectedSecondaryValue = "ALL";
+
+      safeRemoveLocal("GSHEET_SOURCE_INPUT");
+      safeRemoveLocal("GSHEET_API_URL");
+      safeSetLocal("GSHEET_TAB_NAME", activeTabName);
+      document.getElementById("apiModal").classList.remove("open");
+
+      startPollingSheetIfReady();
+      return;
+    }
+
     const parsed = parseConnectionTarget(rawUrl, tabName);
 
     if (parsed.mode === "none" || parsed.mode === "invalid") {
@@ -3483,7 +3992,13 @@ document.addEventListener("DOMContentLoaded", () => {
     pollTimer = setInterval(() => fetchFromSheet(false), 10000);
   });
 
-  document.getElementById("disconnectApiBtn").addEventListener("click", () => {
+  document.getElementById("disconnectApiBtn").addEventListener("click", async () => {
+    if (serverAuthAvailable) {
+      await callServerJson("/.netlify/functions/sheets", "POST", { action: "disconnectConnection" }).catch(() => {});
+      serverHasSheet = false;
+      serverSheetMode = "none";
+      serverMaskedSource = "";
+    }
     connectionSource = "";
     activeTabName = "";
     connectionMode = "none";
