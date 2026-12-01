@@ -2846,7 +2846,19 @@ function normalizeAppsScriptPayload(json) {
   return { headers, rows: [] };
 }
 
+let isFetchingSheet = false;
+
 async function fetchFromSheet(force = false) {
+  if (isFetchingSheet) return;
+  isFetchingSheet = true;
+  try {
+    await fetchFromSheetInner(force);
+  } finally {
+    isFetchingSheet = false;
+  }
+}
+
+async function fetchFromSheetInner(force = false) {
   if (isSavingToSheet && !force) return;
   if (serverAuthAvailable && !isGateAuthenticated()) return;
 
