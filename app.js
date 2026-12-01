@@ -990,11 +990,16 @@ function saveVisibleHeaders(sheetKey, selectedCols) {
 }
 let rowsData = [];
 let availableTabs = [];
-let activeTabName = safeGetLocal("GSHEET_TAB_NAME") || "";
+let configuredTabName = safeGetLocal("GSHEET_CONFIGURED_TAB") || "";
+let activeTabName = safeGetLocal("GSHEET_TAB_NAME") || configuredTabName || "";
 let connectionSource = safeGetLocal("GSHEET_SOURCE_INPUT") || "";
-let connectionMode = "none"; // "apps_script" | "public_gviz" | "none"
+let connectionMode = "none"; // "apps_script" | "public_gviz" | "public_csv" | "none"
 let isConnected = false;
 let isSavingToSheet = false;
+
+function hasConfiguredSheetSource() {
+  return Boolean(connectionSource || (serverAuthAvailable && serverHasSheet));
+}
 
 let selectedGroupCol = safeGetLocal("GSHEET_GROUP_COL") || "";
 let activeCardFilter = null; // { col: string, val: string } when a specific KPI card is clicked
@@ -1045,6 +1050,10 @@ let hideTemplateBlanks = safeGetLocal("GSHEET_HIDE_TEMPLATE_BLANKS") !== "false"
 // ตรวจสอบว่าเป็น "แถวที่กรอกข้อมูลจริงแล้ว" หรือเป็นแค่ "แถวฟอร์มที่รันเลข Job / ใส่ขีด '-' รอไว้เฉยๆ"
 function isSubstantiveDataRow(row) {
   if (!row || sheetHeaders.length === 0) return false;
+  if (sheetHeaders.length === 1) {
+    const onlyVal = String(row[sheetHeaders[0]] ?? "").trim();
+    return onlyVal !== "" && onlyVal !== "-" && onlyVal !== "--";
+  }
   // นับจำนวนคอลัมน์ที่ไม่ใช่คอลัมน์แรก (หรือคอลัมน์ที่ 2 ขึ้นไป เช่น Date, Customer, Equipment) ที่มีค่าจริง (ไม่ใช่ว่าง และไม่ใช่แค่ '-')
   let filledDetailCols = 0;
   for (let i = 1; i < sheetHeaders.length; i++) {
@@ -1200,7 +1209,7 @@ function showToast(message) {
   setTimeout(() => toast.remove(), 3400);
 }
 
-// แปลง URL ที่ผู้ใช้กรอกให้รองรับทั้ง Apps Script Web App URL และลิงก์ Google Sheet โดยตรง
+// แปลง URL ที่ผู้ใช้กรอกให้รองรับทั้ง Apps Script Web App URL, ลิงก์ Google Sheet โดยตรง และลิงก์ Publish to Web
 function parseConnectionTarget(rawInput, tabOverride = "") {
   const trimmed = String(rawInput || "").trim();
   if (!trimmed) return { mode: "none" };
@@ -1214,9 +1223,21 @@ function parseConnectionTarget(rawInput, tabOverride = "") {
     };
   }
 
-  // กรณีที่ 2: ลิงก์ Google Sheets โดยตรง (https://docs.google.com/spreadsheets/d/{ID}/...)
+  // กรณีที่ 2: ลิงก์ Publish to the web (https://docs.google.com/spreadsheets/d/e/{PUB_ID}/...)
+  const pubMatch = trimmed.match(/\/spreadsheets\/d\/e\/([a-zA-Z0-9-_]+)/);
+  if (pubMatch) {
+    const gidMatch = trimmed.match(/[#&?]gid=([0-9]+)/);
+    return {
+      mode: "public_csv",
+      pubId: pubMatch[1],
+      gid: gidMatch ? gidMatch[1] : "",
+      tabName: tabOverride.trim()
+    };
+  }
+
+  // กรณีที่ 3: ลิงก์ Google Sheets โดยตรง (https://docs.google.com/spreadsheets/d/{ID}/...)
   const sheetIdMatch = trimmed.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
-  if (sheetIdMatch) {
+  if (sheetIdMatch && sheetIdMatch[1] !== "e") {
     const spreadsheetId = sheetIdMatch[1];
     const gidMatch = trimmed.match(/[#&?]gid=([0-9]+)/);
     return {
@@ -1294,7 +1315,7 @@ function updateConnectionState(stateText, statusType = "offline") {
     if (statusType === "syncing") syncDotEl.classList.add("syncing");
   }
 
-  const hasSource = Boolean(connectionSource);
+  const hasSource = hasConfiguredSheetSource();
   const canWrite = Boolean(isConnected && connectionMode === "apps_script");
 
   document.getElementById("refreshNowBtn").disabled = !hasSource;
@@ -2064,7 +2085,8 @@ function renderTable() {
   const paginationBar = document.getElementById("paginationBar");
 
   const topSliderWrap = document.getElementById("topTableSliderWrap");
-  if (!connectionSource || !isConnected) {
+  const hasSource = hasConfiguredSheetSource();
+  if (!hasSource || !isConnected) {
     if (paginationBar) paginationBar.style.display = "none";
     if (topSliderWrap) topSliderWrap.style.display = "none";
     thead.innerHTML = `<tr><th>การเชื่อมต่อ Google Sheet</th></tr>`;
@@ -2072,7 +2094,7 @@ function renderTable() {
       <tr>
         <td class="empty-row">
           <div class="empty-connect-box">
-            <p>${!connectionSource ? "ยังไม่ได้เชื่อมต่อฐานข้อมูล Google Sheet (รองรับทุกตาราง ไม่จำกัดจำนวนคอลัมน์และแถว)" : "กำลังดึงโครงสร้างคอลัมน์และข้อมูลจาก Google Sheet..."}</p>
+            <p>${!hasSource ? "ยังไม่ได้เชื่อมต่อฐานข้อมูล Google Sheet (รองรับทุกตาราง ไม่จำกัดจำนวนคอลัมน์และแถว)" : "กำลังดึงโครงสร้างคอลัมน์และข้อมูลจาก Google Sheet..."}</p>
             <button type="button" class="cta-dark-pill" id="inlineConnectBtn">เชื่อมต่อ Google Sheet</button>
           </div>
         </td>
@@ -2081,9 +2103,16 @@ function renderTable() {
     const inlineBtn = tbody.querySelector("#inlineConnectBtn");
     if (inlineBtn) {
       inlineBtn.addEventListener("click", () => {
-        document.getElementById("apiUrlInput").value = connectionSource;
-        document.getElementById("optionalTabInput").value = activeTabName;
-        document.getElementById("apiModal").classList.add("open");
+        const openModalBtn = document.getElementById("openModalBtn");
+        if (openModalBtn) {
+          openModalBtn.click();
+        } else {
+          document.getElementById("apiUrlInput").value = serverAuthAvailable && serverHasSheet
+            ? (serverMaskedSource || connectionSource)
+            : connectionSource;
+          document.getElementById("optionalTabInput").value = configuredTabName;
+          document.getElementById("apiModal").classList.add("open");
+        }
       });
     }
     return;
@@ -2279,10 +2308,96 @@ function renderPaginationControls(totalFiltered, totalPages, startIdx, endIdx) {
   });
 }
 
+function deduplicateHeaders(rawHeaders) {
+  const seen = {};
+  return rawHeaders.map((h, idx) => {
+    let clean = String(h || "").replace(/\s+/g, " ").trim();
+    if (!clean) clean = `Column_${idx + 1}`;
+    if (seen[clean]) {
+      seen[clean] += 1;
+      clean = `${clean}_${seen[clean]}`;
+    } else {
+      seen[clean] = 1;
+    }
+    return clean;
+  });
+}
+
+function formatGvizCellValue(cell) {
+  if (!cell) return "";
+  if (cell.f !== undefined && cell.f !== null) return String(cell.f);
+  if (cell.v === undefined || cell.v === null) return "";
+  const rawStr = String(cell.v);
+  const dateMatch = rawStr.match(/^Date\((\d+),\s*(\d+),\s*(\d+)/);
+  if (dateMatch) {
+    const y = dateMatch[1];
+    const m = String(Number(dateMatch[2]) + 1).padStart(2, "0");
+    const d = String(Number(dateMatch[3])).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+  }
+  return rawStr;
+}
+
+// แปลงผลลัพธ์ CSV กรณีใช้ลิงก์ Publish to the web (/spreadsheets/d/e/.../pub?output=csv)
+function parseCsvResponse(csvText) {
+  const cleanText = String(csvText || "").replace(/^\uFEFF/, "");
+  const rows = [];
+  let curRow = [];
+  let curVal = "";
+  let inQuotes = false;
+
+  for (let i = 0; i < cleanText.length; i++) {
+    const ch = cleanText[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (cleanText[i + 1] === '"') {
+          curVal += '"';
+          i++;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        curVal += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ",") {
+      curRow.push(curVal);
+      curVal = "";
+    } else if (ch === "\n" || ch === "\r") {
+      if (ch === "\r" && cleanText[i + 1] === "\n") i++;
+      curRow.push(curVal);
+      curVal = "";
+      rows.push(curRow);
+      curRow = [];
+    } else {
+      curVal += ch;
+    }
+  }
+  if (curVal !== "" || curRow.length > 0) {
+    curRow.push(curVal);
+    rows.push(curRow);
+  }
+
+  if (rows.length === 0) return { headers: [], data: [] };
+  const headers = deduplicateHeaders(rows[0]);
+  const parsedRows = [];
+  for (let r = 1; r < rows.length; r++) {
+    const rowVals = rows[r];
+    if (!rowVals.some(cell => String(cell || "").trim() !== "")) continue;
+    const obj = { _rowIndex: r + 1 };
+    headers.forEach((h, cIdx) => {
+      obj[h] = rowVals[cIdx] !== undefined ? rowVals[cIdx] : "";
+    });
+    parsedRows.push(obj);
+  }
+  return { headers, data: parsedRows };
+}
+
 // แปลงผลลัพธ์จาก Google Visualization API (gviz) กรณีใช้ลิงก์ Google Sheet โดยตรง
 function parseGvizResponse(rawText) {
   const match = rawText.match(/google\.visualization\.Query\.setResponse\(([\s\S]+)\);?\s*$/);
-  if (!match) throw new Error("Cannot parse Google Sheet response (ตรวจสอบว่าเปิดแชร์เป็น Anyone with the link แล้ว)");
+  if (!match) throw new Error("ไม่สามารถอ่าน Google Sheet ได้ (ตรวจสอบว่าเปิดแชร์สิทธิ์เป็น Anyone with the link แล้ว)");
   const json = JSON.parse(match[1]);
   if (json.status === "error") {
     throw new Error(json.errors?.[0]?.detailed_message || "Google Sheet access error");
@@ -2293,24 +2408,35 @@ function parseGvizResponse(rawText) {
   const rows = table.rows || [];
 
   // เช็คว่าแถวแรกเป็น header หรือ cols มี label อยู่แล้ว
-  let headers = cols.map((c, idx) => String(c.label || "").trim());
+  let rawHeaders = cols.map(c => String(c.label || "").trim());
   let startRowIdx = 0;
 
-  if (headers.every(h => h === "") && rows.length > 0) {
-    headers = (rows[0].c || []).map((cell, idx) => String(cell?.f ?? cell?.v ?? "").trim() || `Column_${idx + 1}`);
+  if (rawHeaders.every(h => h === "") && rows.length > 0) {
+    rawHeaders = (rows[0].c || []).map(cell => formatGvizCellValue(cell).trim());
     startRowIdx = 1;
-  } else {
-    headers = headers.map((h, idx) => h || `Column_${idx + 1}`);
   }
+
+  // ตัดคอลัมน์ว่างส่วนเกินท้ายตารางที่ไม่มีทั้งชื่อหัวคอลัมน์และไม่มีข้อมูลในทุกแถวออก
+  let effectiveColCount = rawHeaders.length;
+  while (effectiveColCount > 0 && rawHeaders[effectiveColCount - 1] === "") {
+    const colIdx = effectiveColCount - 1;
+    const anyCellFilled = rows.slice(startRowIdx).some(r => {
+      const cell = (r.c || [])[colIdx];
+      return formatGvizCellValue(cell).trim() !== "";
+    });
+    if (anyCellFilled) break;
+    effectiveColCount--;
+  }
+  rawHeaders = rawHeaders.slice(0, effectiveColCount);
+  const headers = deduplicateHeaders(rawHeaders);
 
   const parsedRows = [];
   for (let r = startRowIdx; r < rows.length; r++) {
     const cells = rows[r].c || [];
-    const obj = { _rowIndex: r + 1 };
+    const obj = { _rowIndex: startRowIdx === 0 ? r + 2 : r + 1 };
     let hasValue = false;
     headers.forEach((h, cIdx) => {
-      const cell = cells[cIdx];
-      const val = cell ? (cell.f !== undefined && cell.f !== null ? String(cell.f) : (cell.v !== null && cell.v !== undefined ? String(cell.v) : "")) : "";
+      const val = formatGvizCellValue(cells[cIdx]);
       if (val.trim() !== "") hasValue = true;
       obj[h] = val;
     });
@@ -2376,6 +2502,12 @@ async function fetchFromSheet(force = false) {
         sheetHeaders = parsed.headers;
         rowsData = parsed.data;
         availableTabs = activeTabName ? [activeTabName] : [];
+      } else if (json.mode === "public_csv") {
+        connectionMode = "public_csv";
+        const parsed = parseCsvResponse(String(json.csvRaw || ""));
+        sheetHeaders = parsed.headers;
+        rowsData = parsed.data;
+        availableTabs = [];
       } else {
         connectionMode = "apps_script";
         rowsData = Array.isArray(json.data) ? json.data : [];
@@ -2429,6 +2561,18 @@ async function fetchFromSheet(force = false) {
       sheetHeaders = parsed.headers;
       rowsData = parsed.data;
       availableTabs = target.tabName ? [target.tabName] : [];
+    } else if (target.mode === "public_csv") {
+      connectionMode = "public_csv";
+      let csvUrl = `https://docs.google.com/spreadsheets/d/e/${target.pubId}/pub?output=csv&t=${Date.now()}`;
+      if (target.gid) {
+        csvUrl += `&gid=${encodeURIComponent(target.gid)}`;
+      }
+      const res = await fetch(csvUrl);
+      const text = await res.text();
+      const parsed = parseCsvResponse(text);
+      sheetHeaders = parsed.headers;
+      rowsData = parsed.data;
+      availableTabs = [];
     }
 
     isConnected = true;
@@ -2440,6 +2584,9 @@ async function fetchFromSheet(force = false) {
     if (activeTabName) {
       document.getElementById("brandSheetTitle").textContent = activeTabName;
       document.getElementById("directoryTitle").textContent = `${activeTabName} directory`;
+    } else {
+      document.getElementById("brandSheetTitle").textContent = "TMC Calibration";
+      document.getElementById("directoryTitle").textContent = "Sheet data directory";
     }
 
     const timeStr = new Date().toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" });
@@ -2457,7 +2604,8 @@ async function fetchFromSheet(force = false) {
     updateConnectionState("Connection failed", "offline");
     renderAnalytics();
     renderTable();
-    showToast("เชื่อมต่อไม่สำเร็จ: กรุณาตรวจสอบลิงก์ สิทธิ์การแชร์ หรือ API Token");
+    const detail = err && err.message && err.message !== "Failed to fetch" ? err.message : "";
+    showToast(detail ? `เชื่อมต่อไม่สำเร็จ: ${detail}` : "เชื่อมต่อไม่สำเร็จ: กรุณาตรวจสอบลิงก์ สิทธิ์การแชร์ (Anyone with the link) หรือ API Token");
   }
 }
 
@@ -2699,8 +2847,11 @@ document.addEventListener("DOMContentLoaded", () => {
     serverSheetMode = (authData && authData.sheetMode) || "none";
     serverMaskedSource = (authData && authData.maskedSource) || "";
     serverHasApiToken = Boolean(authData && authData.hasApiToken);
-    if (authData && authData.savedTabName && !activeTabName) {
-      activeTabName = authData.savedTabName;
+    if (authData && typeof authData.savedTabName === "string") {
+      configuredTabName = authData.savedTabName;
+      if (authData.savedTabName && !activeTabName) {
+        activeTabName = authData.savedTabName;
+      }
     }
 
     // One-time automatic migration of browser-saved sheet URL into encrypted server storage
@@ -3903,7 +4054,7 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("apiUrlInput").value = serverAuthAvailable && serverHasSheet
       ? (serverMaskedSource || connectionSource)
       : connectionSource;
-    document.getElementById("optionalTabInput").value = activeTabName;
+    document.getElementById("optionalTabInput").value = configuredTabName;
     const tokInp = document.getElementById("apiTokenInput");
     if (tokInp) {
       tokInp.value = "";
@@ -3923,6 +4074,26 @@ document.addEventListener("DOMContentLoaded", () => {
     const tabName = document.getElementById("optionalTabInput").value.trim();
     const tokInp = document.getElementById("apiTokenInput");
     const apiToken = tokInp ? tokInp.value.trim() : "";
+
+    const resetViewForNewSheet = (nextTab) => {
+      configuredTabName = nextTab;
+      activeTabName = nextTab;
+      selectedGroupCol = "";
+      activeCardFilter = null;
+      selectedSecondaryCol = "";
+      selectedSecondaryValue = "ALL";
+      sumPrimaryCol = "";
+      sumSecondaryCol = "";
+      sumDateCol = "";
+      currentPage = 1;
+      if (!isDirectoryExpanded) {
+        isDirectoryExpanded = true;
+        safeSetLocal("CALIB_DIR_EXPANDED", "true");
+        applyDirectoryCollapseUI();
+      }
+      safeSetLocal("GSHEET_CONFIGURED_TAB", configuredTabName);
+      safeSetLocal("GSHEET_TAB_NAME", activeTabName);
+    };
 
     if (serverAuthAvailable) {
       const keepingExistingServerUrl = serverHasSheet && rawUrl === serverMaskedSource;
@@ -3949,20 +4120,19 @@ document.addEventListener("DOMContentLoaded", () => {
       serverSheetMode = data.sheetMode || "apps_script";
       serverHasApiToken = Boolean(data.hasApiToken);
       if (!keepingExistingServerUrl) {
-        serverMaskedSource = serverSheetMode === "apps_script"
-          ? "https://script.google.com/macros/s/***/exec"
-          : "https://docs.google.com/spreadsheets/d/.../edit";
+        if (serverSheetMode === "apps_script") {
+          serverMaskedSource = "https://script.google.com/macros/s/***/exec";
+        } else if (serverSheetMode === "public_csv") {
+          serverMaskedSource = "https://docs.google.com/spreadsheets/d/e/.../pub";
+        } else {
+          serverMaskedSource = "https://docs.google.com/spreadsheets/d/.../edit";
+        }
       }
       connectionSource = "";
-      activeTabName = tabName;
-      selectedGroupCol = "";
-      activeCardFilter = null;
-      selectedSecondaryCol = "";
-      selectedSecondaryValue = "ALL";
+      resetViewForNewSheet(tabName);
 
       safeRemoveLocal("GSHEET_SOURCE_INPUT");
       safeRemoveLocal("GSHEET_API_URL");
-      safeSetLocal("GSHEET_TAB_NAME", activeTabName);
       document.getElementById("apiModal").classList.remove("open");
 
       startPollingSheetIfReady();
@@ -3977,14 +4147,9 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     connectionSource = rawUrl;
-    activeTabName = tabName;
-    selectedGroupCol = "";
-    activeCardFilter = null;
-    selectedSecondaryCol = "";
-    selectedSecondaryValue = "ALL";
+    resetViewForNewSheet(tabName);
 
     safeSetLocal("GSHEET_SOURCE_INPUT", connectionSource);
-    safeSetLocal("GSHEET_TAB_NAME", activeTabName);
     document.getElementById("apiModal").classList.remove("open");
 
     if (pollTimer) clearInterval(pollTimer);
@@ -4000,6 +4165,7 @@ document.addEventListener("DOMContentLoaded", () => {
       serverMaskedSource = "";
     }
     connectionSource = "";
+    configuredTabName = "";
     activeTabName = "";
     connectionMode = "none";
     isConnected = false;
@@ -4007,6 +4173,7 @@ document.addEventListener("DOMContentLoaded", () => {
     rowsData = [];
     availableTabs = [];
     safeRemoveLocal("GSHEET_SOURCE_INPUT");
+    safeRemoveLocal("GSHEET_CONFIGURED_TAB");
     safeRemoveLocal("GSHEET_TAB_NAME");
     safeRemoveLocal("GSHEET_API_URL");
     if (pollTimer) clearInterval(pollTimer);

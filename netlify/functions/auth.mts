@@ -34,6 +34,9 @@ function maskSheetUrl(rawUrl: string): string {
   if (parsed.mode === "public_gviz") {
     return `https://docs.google.com/spreadsheets/d/${parsed.spreadsheetId.slice(0, 8)}.../edit`;
   }
+  if (parsed.mode === "public_csv") {
+    return `https://docs.google.com/spreadsheets/d/e/${parsed.pubId.slice(0, 8)}.../pub`;
+  }
   return "";
 }
 

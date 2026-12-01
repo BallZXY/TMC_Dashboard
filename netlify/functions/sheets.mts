@@ -56,19 +56,71 @@ export default async (req: Request, _context: Context) => {
         }
 
         const upstream = await fetch(execUrl.toString(), { redirect: "follow" });
-        const json = (await upstream.json()) as Record<string, unknown>;
+        const rawText = await upstream.text();
+        let json: Record<string, unknown>;
+        try {
+          json = JSON.parse(rawText) as Record<string, unknown>;
+        } catch {
+          return jsonSecurityResponse(
+            {
+              status: "error",
+              message: "Apps Script ไม่ได้ส่งข้อมูล JSON กลับมา กรุณาตรวจสอบว่า Deploy Web App ตั้งค่า Who has access เป็น Anyone แล้ว"
+            },
+            502
+          );
+        }
         return jsonSecurityResponse({ ...json, mode: "apps_script" });
       }
 
-      // public_gviz
-      let gvizUrl = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(target.spreadsheetId)}/gviz/tq?tqx=out:json&t=${Date.now()}`;
-      if (target.tabName) {
-        gvizUrl += `&sheet=${encodeURIComponent(target.tabName)}`;
-      } else if (target.gid) {
-        gvizUrl += `&gid=${encodeURIComponent(target.gid)}`;
+      if (target.mode === "public_csv") {
+        let csvUrl = `https://docs.google.com/spreadsheets/d/e/${encodeURIComponent(target.pubId)}/pub?output=csv&t=${Date.now()}`;
+        if (target.gid) {
+          csvUrl += `&gid=${encodeURIComponent(target.gid)}`;
+        }
+        const upstream = await fetch(csvUrl, { redirect: "follow" });
+        const csvRaw = await upstream.text();
+        if (!upstream.ok || csvRaw.trimStart().startsWith("<!DOCTYPE html") || csvRaw.trimStart().startsWith("<html")) {
+          return jsonSecurityResponse(
+            {
+              status: "error",
+              message: "ไม่สามารถอ่านลิงก์ Publish to Web ได้ กรุณาตรวจสอบการตั้งค่าเผยแพร่ของ Google Sheet"
+            },
+            400
+          );
+        }
+        return jsonSecurityResponse({ status: "success", mode: "public_csv", csvRaw });
       }
-      const upstream = await fetch(gvizUrl);
-      const gvizRaw = await upstream.text();
+
+      // public_gviz
+      const buildGvizUrl = (useTabName: boolean) => {
+        let url = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(target.spreadsheetId)}/gviz/tq?tqx=out:json&t=${Date.now()}`;
+        if (useTabName && target.tabName) {
+          url += `&sheet=${encodeURIComponent(target.tabName)}`;
+        } else if (target.gid) {
+          url += `&gid=${encodeURIComponent(target.gid)}`;
+        }
+        return url;
+      };
+
+      let upstream = await fetch(buildGvizUrl(true), { redirect: "follow" });
+      let gvizRaw = await upstream.text();
+
+      // If a custom/stale tabName failed or returned an error payload, retry using gid or first tab automatically
+      if (target.tabName && (!upstream.ok || !gvizRaw.includes("google.visualization.Query.setResponse") || gvizRaw.includes('"status":"error"'))) {
+        upstream = await fetch(buildGvizUrl(false), { redirect: "follow" });
+        gvizRaw = await upstream.text();
+      }
+
+      if (!upstream.ok || !gvizRaw.includes("google.visualization.Query.setResponse")) {
+        return jsonSecurityResponse(
+          {
+            status: "error",
+            message: "ไม่สามารถอ่าน Google Sheet ได้ กรุณาเปิดแชร์ไฟล์เป็น 'ทุกคนที่มีลิงก์ (Anyone with the link)'"
+          },
+          400
+        );
+      }
+
       return jsonSecurityResponse({ status: "success", mode: "public_gviz", gvizRaw });
     }
 
@@ -91,7 +143,7 @@ export default async (req: Request, _context: Context) => {
       const apiTokenInput = typeof body.apiToken === "string" ? body.apiToken.trim() : "";
 
       // Allow updating URL if user entered a real URL; if keeping masked server URL, retain existing cfg.sourceUrl
-      const effectiveUrl = (rawUrl && !rawUrl.includes("***") && !rawUrl.includes(".../edit"))
+      const effectiveUrl = (rawUrl && !rawUrl.includes("***") && !rawUrl.includes(".../edit") && !rawUrl.includes(".../pub"))
         ? rawUrl
         : cfg.sourceUrl;
 

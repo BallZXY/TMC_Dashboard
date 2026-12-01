@@ -276,6 +276,7 @@ export function readStep1(req: Request, cfg: SecurityConfig): Step1Claims | null
 export type ParsedSheetTarget =
   | { mode: "apps_script"; execUrl: string; tabName: string }
   | { mode: "public_gviz"; spreadsheetId: string; gid: string; tabName: string }
+  | { mode: "public_csv"; pubId: string; gid: string; tabName: string }
   | { mode: "invalid" };
 
 export function parseAllowedSheetTarget(rawInput: string, tabOverride = ""): ParsedSheetTarget {
@@ -303,8 +304,19 @@ export function parseAllowedSheetTarget(rawInput: string, tabOverride = ""): Par
   }
 
   if (parsedUrl.hostname === "docs.google.com") {
+    const pubMatch = parsedUrl.pathname.match(/^\/spreadsheets\/d\/e\/([a-zA-Z0-9-_]+)/);
+    if (pubMatch) {
+      const gidMatch = trimmed.match(/[#&?]gid=([0-9]+)/);
+      return {
+        mode: "public_csv",
+        pubId: pubMatch[1],
+        gid: gidMatch ? gidMatch[1] : "",
+        tabName: String(tabOverride || "").trim().slice(0, 120)
+      };
+    }
+
     const match = parsedUrl.pathname.match(/^\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
-    if (match) {
+    if (match && match[1] !== "e") {
       const gidMatch = trimmed.match(/[#&?]gid=([0-9]+)/);
       return {
         mode: "public_gviz",
