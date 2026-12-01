@@ -2972,8 +2972,148 @@ body:not(.is-admin) .admin-only-col {
 #totpSetupFeedback,
 #disable2faBtn,
 #changeGatePassFeedback,
-#fsRowTopbar {
+#fsRowTopbar,
+#queueColDrawer {
   display: none;
+}
+
+/* Urgent Queue & Customizable Preview Card */
+.queue-head-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.queue-mode-pills {
+  display: inline-flex;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-light);
+  border-radius: 999px;
+  padding: 2px;
+}
+
+.q-mode-btn {
+  border: none;
+  background: transparent;
+  color: var(--ink-secondary);
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: all 0.16s ease;
+  white-space: nowrap;
+}
+
+.q-mode-btn.active {
+  background: var(--navy-900);
+  color: #ffffff;
+}
+
+#queueModeUrgentBtn.active {
+  background: #dc2626;
+  color: #ffffff;
+}
+
+.q-col-gear-btn {
+  background: var(--bg-card);
+  border: 1px solid var(--border-light);
+  color: var(--ink-secondary);
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 4px 9px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.q-col-gear-btn:hover,
+.q-col-gear-btn.active {
+  border-color: var(--sky-500);
+  color: var(--sky-600);
+  background: var(--bg-sky-tint);
+}
+
+.queue-col-drawer {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-light);
+  border-radius: 14px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+}
+
+.queue-col-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (max-width: 680px) {
+  .queue-col-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.q-col-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.q-col-field span {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+.q-col-field .clean-select {
+  height: 30px;
+  font-size: 0.75rem;
+  padding: 0 8px;
+}
+
+.plan-row-pill.urgent-tint {
+  background: #fef2f2;
+  border-color: #fca5a5;
+}
+
+.plan-row-pill.urgent-tint:hover {
+  background: #fee2e2;
+  border-color: #dc2626;
+}
+
+.plan-row-pill.urgent-tint .check-circle {
+  background: #dc2626;
+  border-color: #dc2626;
+  color: #ffffff;
+}
+
+.plan-row-pill.urgent-tint .plan-title {
+  color: #7f1d1d;
+  font-weight: 600;
+}
+
+.plan-row-pill.urgent-tint .plan-time {
+  background: #dc2626;
+  color: #ffffff;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.plan-time {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  white-space: nowrap;
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Sound Alert Pill & Urgent / Fullscreen Controls */

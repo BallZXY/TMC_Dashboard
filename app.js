@@ -1705,14 +1705,105 @@ function renderThroughputWidget(filteredCount, totalRows) {
   }
 }
 
+let queuePreviewMode = safeGetLocal("GSHEET_QUEUE_MODE") === "latest" ? "latest" : "urgent";
+let isQueueColDrawerOpen = false;
+
+function loadQueueColConfig(sheetKey) {
+  try {
+    const raw = safeGetLocal(`GSHEET_QUEUE_COLS_${sheetKey}`);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === "object") return parsed;
+    }
+  } catch (_) {}
+  return {};
+}
+
+function saveQueueColConfig(sheetKey, cfg) {
+  try {
+    safeSetLocal(`GSHEET_QUEUE_COLS_${sheetKey}`, JSON.stringify(cfg));
+  } catch (_) {}
+}
+
+function resolveQueueColumns() {
+  const saved = loadQueueColConfig(activeTabName || "default");
+  const defaultPrimary = sheetHeaders[0] || "";
+  const defaultSecondary = sheetHeaders.find((h, idx) => idx > 0 && /(customer|company|ลูกค้า|บริษัท|หน่วยงาน|equipment|เครื่องมือ|รายการ)/i.test(h))
+    || sheetHeaders[1]
+    || defaultPrimary;
+  const defaultBadge = (selectedGroupCol && sheetHeaders.includes(selectedGroupCol))
+    ? selectedGroupCol
+    : (sheetHeaders.find(h => isUrgentHeaderName(h) || /(status|สถานะ)/i.test(h)) || sheetHeaders[sheetHeaders.length - 1] || defaultPrimary);
+
+  return {
+    primary: (saved.primary && sheetHeaders.includes(saved.primary)) ? saved.primary : defaultPrimary,
+    secondary: (saved.secondary && sheetHeaders.includes(saved.secondary)) ? saved.secondary : defaultSecondary,
+    badge: (saved.badge && sheetHeaders.includes(saved.badge)) ? saved.badge : defaultBadge
+  };
+}
+
+function jumpToSpecificRowInTable(targetRow) {
+  if (!targetRow) return;
+  if (!isDirectoryExpanded) {
+    isDirectoryExpanded = true;
+    safeSetLocal("CALIB_DIR_EXPANDED", "true");
+    applyDirectoryCollapseUI();
+  }
+
+  let filtered = getFilteredAndSortedRows();
+  let foundIdx = filtered.findIndex(r => r._rowIndex === targetRow._rowIndex);
+  if (foundIdx === -1) {
+    activeCardFilter = null;
+    selectedSecondaryValue = "ALL";
+    currentSearch = "";
+    const sInp = document.getElementById("searchInput");
+    const cBtn = document.getElementById("clearSearchBtn");
+    if (sInp) sInp.value = "";
+    if (cBtn) cBtn.style.display = "none";
+    filtered = getFilteredAndSortedRows();
+    foundIdx = filtered.findIndex(r => r._rowIndex === targetRow._rowIndex);
+  }
+
+  if (foundIdx >= 0) {
+    currentPage = Math.floor(foundIdx / ROWS_PER_PAGE) + 1;
+  }
+  if (targetRow._rowIndex) {
+    newlyArrivedRowIndices.add(targetRow._rowIndex);
+    setTimeout(() => newlyArrivedRowIndices.delete(targetRow._rowIndex), 6000);
+  }
+  renderAnalytics();
+  renderTable();
+  document.getElementById("mainJobTableSection").scrollIntoView({ behavior: "smooth" });
+}
+
 function renderLatestRecordsPreview() {
   const listEl = document.getElementById("priorityQueueList");
+  const titleEl = document.getElementById("queueCardTitle");
+  const subEl = document.getElementById("queueCardSub");
+  const urgentBtn = document.getElementById("queueModeUrgentBtn");
+  const latestBtn = document.getElementById("queueModeLatestBtn");
+  const gearBtn = document.getElementById("toggleQueueColsBtn");
+  const drawerEl = document.getElementById("queueColDrawer");
   if (!listEl) return;
 
+  const isUrgentMode = queuePreviewMode === "urgent";
+  if (urgentBtn) urgentBtn.classList.toggle("active", isUrgentMode);
+  if (latestBtn) latestBtn.classList.toggle("active", !isUrgentMode);
+  if (titleEl) {
+    titleEl.textContent = isUrgentMode ? "คิวงานด่วนล่าสุด (Urgent Queue)" : "รายการล่าสุด (Latest Records)";
+  }
+
   const scoped = getScopedRows();
-  document.getElementById("planRatioLabel").textContent = `${Math.min(4, scoped.length)}/${scoped.length}`;
+  const urgentRows = isConnected && sheetHeaders.length > 0 ? scoped.filter(isUrgentRow) : [];
+  if (urgentBtn) {
+    urgentBtn.textContent = isConnected && sheetHeaders.length > 0 ? `งานด่วน (${urgentRows.length})` : "งานด่วน";
+  }
 
   if (!isConnected || scoped.length === 0 || sheetHeaders.length === 0) {
+    if (gearBtn) gearBtn.style.display = "none";
+    if (drawerEl) drawerEl.style.display = "none";
+    document.getElementById("planRatioLabel").textContent = "0/0";
+    if (subEl) subEl.textContent = "เชื่อมต่อ Google Sheet เพื่อดูคิวงานด่วนและรายการล่าสุด";
     listEl.innerHTML = `
       <div class="plan-row-pill">
         <div class="plan-left">
@@ -1725,28 +1816,83 @@ function renderLatestRecordsPreview() {
     return;
   }
 
-  const col1 = sheetHeaders[0];
-  const col2 = sheetHeaders[1] || sheetHeaders[0];
-  const colLast = sheetHeaders[sheetHeaders.length - 1];
+  if (gearBtn) {
+    gearBtn.style.display = "inline-block";
+    gearBtn.classList.toggle("active", isQueueColDrawerOpen);
+  }
+  if (drawerEl) {
+    drawerEl.style.display = isQueueColDrawerOpen ? "block" : "none";
+  }
 
-  const previewRows = [...scoped].reverse().slice(0, 4);
-  listEl.innerHTML = previewRows.map(row => {
-    const primaryText = col1 !== col2
-      ? `${row[col1] || "-"} — ${row[col2] || "-"}`
-      : `${row[col1] || "-"}`;
-    const badgeVal = String(row[colLast] || "").trim();
-    return `
-      <div class="plan-row-pill done-tint">
+  const qCols = resolveQueueColumns();
+  const pSel = document.getElementById("queuePrimaryColSel");
+  const sSel = document.getElementById("queueSecondaryColSel");
+  const bSel = document.getElementById("queueBadgeColSel");
+  if (pSel && sSel && bSel) {
+    pSel.innerHTML = sheetHeaders.map(h => `<option value="${escapeHtml(h)}" ${h === qCols.primary ? "selected" : ""}>${escapeHtml(h)}</option>`).join("");
+    sSel.innerHTML = sheetHeaders.map(h => `<option value="${escapeHtml(h)}" ${h === qCols.secondary ? "selected" : ""}>${escapeHtml(h)}</option>`).join("");
+    bSel.innerHTML = sheetHeaders.map(h => `<option value="${escapeHtml(h)}" ${h === qCols.badge ? "selected" : ""}>${escapeHtml(h)}</option>`).join("");
+  }
+
+  const sourcePool = isUrgentMode ? urgentRows : scoped;
+  const shownCount = Math.min(4, sourcePool.length);
+  document.getElementById("planRatioLabel").textContent = `${shownCount}/${sourcePool.length}`;
+  if (subEl) {
+    subEl.textContent = isUrgentMode
+      ? (urgentRows.length > 0 ? `พบงานด่วนทั้งหมด ${urgentRows.length.toLocaleString()} แถว • คลิกเพื่อดูในตาราง` : "ไม่มีงานด่วนค้างในขณะนี้")
+      : `แสดง 4 รายการล่าสุดจาก ${scoped.length.toLocaleString()} แถว • คลิกเพื่อดูในตาราง`;
+  }
+
+  if (sourcePool.length === 0 && isUrgentMode) {
+    listEl.innerHTML = `
+      <div class="plan-row-pill done-tint" id="emptyUrgentSwitchPill">
         <div class="plan-left">
           <span class="check-circle">
             <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
           </span>
-          <span class="plan-title">${escapeHtml(primaryText)}</span>
+          <span class="plan-title">ไม่มีคิวงานด่วนค้างอยู่ (คลิกเพื่อดูรายการล่าสุดทั่วไป)</span>
         </div>
-        <span class="plan-time">${escapeHtml(badgeVal)}</span>
+        <span class="plan-time">ปกติ</span>
       </div>
     `;
-  }).join("");
+    const switchPill = document.getElementById("emptyUrgentSwitchPill");
+    if (switchPill) {
+      switchPill.addEventListener("click", () => {
+        queuePreviewMode = "latest";
+        safeSetLocal("GSHEET_QUEUE_MODE", "latest");
+        renderLatestRecordsPreview();
+      });
+    }
+    return;
+  }
+
+  const previewRows = [...sourcePool].reverse().slice(0, 4);
+  listEl.innerHTML = "";
+  previewRows.forEach(row => {
+    const rowUrgent = isUrgentRow(row);
+    const v1 = String(row[qCols.primary] || "").trim() || `#${row._rowIndex || "-"}`;
+    const v2 = qCols.secondary !== qCols.primary ? String(row[qCols.secondary] || "").trim() : "";
+    const primaryText = v2 ? `${v1} — ${v2}` : v1;
+    const rawBadge = String(row[qCols.badge] || "").trim();
+    const badgeVal = rowUrgent ? (rawBadge || "ด่วน") : (rawBadge || `Row ${row._rowIndex || "-"}`);
+
+    const pill = document.createElement("div");
+    pill.className = `plan-row-pill ${rowUrgent ? "urgent-tint" : "done-tint"}`;
+    pill.title = `คลิกเพื่อเปิดดูแถวที่ ${row._rowIndex || "-"} ในตาราง`;
+    pill.innerHTML = `
+      <div class="plan-left">
+        <span class="check-circle">
+          ${rowUrgent
+            ? "!"
+            : '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>'}
+        </span>
+        <span class="plan-title">${escapeHtml(primaryText)}</span>
+      </div>
+      <span class="plan-time">${escapeHtml(badgeVal)}</span>
+    `;
+    pill.addEventListener("click", () => jumpToSpecificRowInTable(row));
+    listEl.appendChild(pill);
+  });
 }
 
 function getResolvedCardConfigs(scopedRows) {
@@ -4566,7 +4712,58 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("mainJobTableSection").scrollIntoView({ behavior: "smooth" });
   });
 
+  const queueModeUrgentBtn = document.getElementById("queueModeUrgentBtn");
+  const queueModeLatestBtn = document.getElementById("queueModeLatestBtn");
+  const toggleQueueColsBtn = document.getElementById("toggleQueueColsBtn");
+
+  if (queueModeUrgentBtn) {
+    queueModeUrgentBtn.addEventListener("click", () => {
+      queuePreviewMode = "urgent";
+      safeSetLocal("GSHEET_QUEUE_MODE", "urgent");
+      renderLatestRecordsPreview();
+    });
+  }
+  if (queueModeLatestBtn) {
+    queueModeLatestBtn.addEventListener("click", () => {
+      queuePreviewMode = "latest";
+      safeSetLocal("GSHEET_QUEUE_MODE", "latest");
+      renderLatestRecordsPreview();
+    });
+  }
+  if (toggleQueueColsBtn) {
+    toggleQueueColsBtn.addEventListener("click", () => {
+      isQueueColDrawerOpen = !isQueueColDrawerOpen;
+      renderLatestRecordsPreview();
+    });
+  }
+
+  ["queuePrimaryColSel", "queueSecondaryColSel", "queueBadgeColSel"].forEach(selId => {
+    const el = document.getElementById(selId);
+    if (el) {
+      el.addEventListener("change", () => {
+        const nextCfg = {
+          primary: document.getElementById("queuePrimaryColSel").value,
+          secondary: document.getElementById("queueSecondaryColSel").value,
+          badge: document.getElementById("queueBadgeColSel").value
+        };
+        saveQueueColConfig(activeTabName || "default", nextCfg);
+        renderLatestRecordsPreview();
+      });
+    }
+  });
+
   document.getElementById("viewAllPlanBtn").addEventListener("click", () => {
+    if (!isDirectoryExpanded) {
+      isDirectoryExpanded = true;
+      safeSetLocal("CALIB_DIR_EXPANDED", "true");
+      applyDirectoryCollapseUI();
+    }
+    if (queuePreviewMode === "urgent") {
+      activeCardFilter = { col: URGENT_CARD_COL, val: "URGENT" };
+      currentPage = 1;
+      renderAnalytics();
+      renderTable();
+    }
     document.getElementById("mainJobTableSection").scrollIntoView({ behavior: "smooth" });
   });
 
