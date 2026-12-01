@@ -55,8 +55,27 @@ export default async (req: Request, _context: Context) => {
           execUrl.searchParams.set("apiToken", apiToken);
         }
 
-        const upstream = await fetch(execUrl.toString(), { redirect: "follow" });
-        const rawText = await upstream.text();
+        const controller = new AbortController();
+        const abortTimer = setTimeout(() => controller.abort(), 25000);
+        let upstream: Response;
+        let rawText = "";
+        try {
+          upstream = await fetch(execUrl.toString(), { redirect: "follow", signal: controller.signal });
+          rawText = await upstream.text();
+        } catch (fetchErr) {
+          clearTimeout(abortTimer);
+          const isTimeout = fetchErr instanceof Error && fetchErr.name === "AbortError";
+          return jsonSecurityResponse(
+            {
+              status: "error",
+              message: isTimeout
+                ? "Apps Script ตอบกลับช้าเกิน 25 วินาที (ชีตใหญ่เกินไป) กรุณาอัปเดต Code.gs เวอร์ชันใหม่แล้ว Deploy ใหม่"
+                : "ไม่สามารถติดต่อ Apps Script ได้"
+            },
+            504
+          );
+        }
+        clearTimeout(abortTimer);
         let json: Record<string, unknown>;
         try {
           json = JSON.parse(rawText) as Record<string, unknown>;

@@ -2823,6 +2823,29 @@ function updateTabSelectorUI() {
 }
 
 // ดึงข้อมูลจาก Google Sheet (ผ่าน Netlify Server Proxy เมื่อออนไลน์ หรือ Direct Fallback)
+function normalizeAppsScriptPayload(json) {
+  const headers = Array.isArray(json.headers) ? json.headers : [];
+  if (Array.isArray(json.data)) {
+    const inferredHeaders = headers.length > 0
+      ? headers
+      : (json.data.length > 0 ? Object.keys(json.data[0]).filter(k => !k.startsWith("_")) : []);
+    return { headers: inferredHeaders, rows: json.data };
+  }
+  if (Array.isArray(json.rows)) {
+    const mappedRows = json.rows.map((arr, idx) => {
+      if (arr && typeof arr === "object" && !Array.isArray(arr)) return arr;
+      const rowArr = Array.isArray(arr) ? arr : [];
+      const obj = { _rowIndex: Number(rowArr[0]) || (idx + 2) };
+      headers.forEach((h, cIdx) => {
+        obj[h] = rowArr[cIdx + 1] !== undefined && rowArr[cIdx + 1] !== null ? String(rowArr[cIdx + 1]) : "";
+      });
+      return obj;
+    });
+    return { headers, rows: mappedRows };
+  }
+  return { headers, rows: [] };
+}
+
 async function fetchFromSheet(force = false) {
   if (isSavingToSheet && !force) return;
   if (serverAuthAvailable && !isGateAuthenticated()) return;
@@ -2872,16 +2895,11 @@ async function fetchFromSheet(force = false) {
         availableTabs = [];
       } else {
         connectionMode = "apps_script";
-        rowsData = Array.isArray(json.data) ? json.data : [];
+        const normalized = normalizeAppsScriptPayload(json);
+        sheetHeaders = normalized.headers;
+        rowsData = normalized.rows;
         availableTabs = Array.isArray(json.availableSheets) ? json.availableSheets : [];
         if (json.sheetName) activeTabName = json.sheetName;
-        if (Array.isArray(json.headers) && json.headers.length > 0) {
-          sheetHeaders = json.headers;
-        } else if (rowsData.length > 0) {
-          sheetHeaders = Object.keys(rowsData[0]).filter(k => !k.startsWith("_"));
-        } else {
-          sheetHeaders = [];
-        }
       }
     } else if (target.mode === "apps_script") {
       connectionMode = "apps_script";
@@ -2892,19 +2910,12 @@ async function fetchFromSheet(force = false) {
       const res = await fetch(url, { redirect: "follow" });
       const json = await res.json();
 
-      if (json && json.status === "success" && Array.isArray(json.data)) {
-        rowsData = json.data;
+      if (json && json.status === "success" && (Array.isArray(json.data) || Array.isArray(json.rows))) {
+        const normalized = normalizeAppsScriptPayload(json);
+        sheetHeaders = normalized.headers;
+        rowsData = normalized.rows;
         availableTabs = Array.isArray(json.availableSheets) ? json.availableSheets : [];
         if (json.sheetName) activeTabName = json.sheetName;
-
-        // ดึง headers จาก response หรือจาก keys ของข้อมูลแถวแรก
-        if (Array.isArray(json.headers) && json.headers.length > 0) {
-          sheetHeaders = json.headers;
-        } else if (rowsData.length > 0) {
-          sheetHeaders = Object.keys(rowsData[0]).filter(k => !k.startsWith("_"));
-        } else {
-          sheetHeaders = [];
-        }
       } else {
         throw new Error(json?.message || "Invalid Apps Script response");
       }
@@ -2961,13 +2972,18 @@ async function fetchFromSheet(force = false) {
     renderTable();
   } catch (err) {
     console.error("ดึงข้อมูลจาก Google Sheet ไม่สำเร็จ:", err);
+    const detail = err && err.message && err.message !== "Failed to fetch" ? err.message : "";
+    // ถ้าเคยมีข้อมูลอยู่แล้ว (เช่น Poll รอบถัดไปล้มเหลวชั่วคราว) ให้คงข้อมูลเดิมไว้ ไม่ล้างตาราง
+    if (isConnected && rowsData.length > 0 && !force) {
+      updateConnectionState("Sync delayed (retrying)", "offline");
+      return;
+    }
     isConnected = false;
     sheetHeaders = [];
     rowsData = [];
     updateConnectionState("Connection failed", "offline");
     renderAnalytics();
     renderTable();
-    const detail = err && err.message && err.message !== "Failed to fetch" ? err.message : "";
     showToast(detail ? `เชื่อมต่อไม่สำเร็จ: ${detail}` : "เชื่อมต่อไม่สำเร็จ: กรุณาตรวจสอบลิงก์ สิทธิ์การแชร์ (Anyone with the link) หรือ API Token");
   }
 }
