@@ -1538,12 +1538,12 @@ function applyDirectoryCollapseUI() {
     dirBody.classList.remove("collapsed");
     toggleBtn.classList.remove("collapsed");
     toggleBtn.setAttribute("aria-expanded", "true");
-    toggleText.textContent = "Hide Directory";
+    toggleText.textContent = "พับตาราง";
   } else {
     dirBody.classList.add("collapsed");
     toggleBtn.classList.add("collapsed");
     toggleBtn.setAttribute("aria-expanded", "false");
-    toggleText.textContent = "Show Directory";
+    toggleText.textContent = "แสดงตาราง";
   }
 }
 
@@ -1633,13 +1633,24 @@ function renderDotRuler(elementId, ratio) {
 function renderSlaEqualizer(pct) {
   const el = document.getElementById("slaEqualizerScale");
   if (!el) return;
-  const totalBars = 36;
-  const filledBars = Math.round((Math.min(100, Math.max(0, pct)) / 100) * totalBars);
+  const rows = 4;
+  const cols = 12;
+  const clampedPct = Math.min(100, Math.max(0, pct));
+  const filledCols = Math.round((clampedPct / 100) * cols);
   let html = "";
-  for (let i = 0; i < totalBars; i++) {
-    const heightClass = i % 6 === 0 ? "tall" : (i % 3 === 0 ? "med" : "short");
-    const filledClass = i < filledBars ? "filled" : "";
-    html += `<span class="eq-bar ${heightClass} ${filledClass}"></span>`;
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      // Rising organic wave pattern from left to right (Crextio Attendance Dot-Matrix)
+      const waveHeight = Math.min(rows, Math.max(1, Math.ceil(((c + 2) / cols) * rows)));
+      const isWithinWave = (rows - r) <= waveHeight;
+      let cls = "eq-dot";
+      if (c < filledCols && isWithinWave) {
+        cls = "eq-dot filled";
+      } else if (isWithinWave && c < Math.max(filledCols + 3, 5)) {
+        cls = "eq-dot soft";
+      }
+      html += `<span class="${cls}"></span>`;
+    }
   }
   el.innerHTML = html;
 }
@@ -1651,13 +1662,18 @@ function renderThroughputWidget(filteredCount, totalRows) {
   if (donutEl) {
     const r = 36;
     const c = 2 * Math.PI * r;
-    const offset = c - (matchPct / 100) * c;
+    const goldArc = (matchPct / 100) * c;
+    const darkArc = Math.max(0, c - goldArc);
     donutEl.innerHTML = `
       <svg viewBox="0 0 96 96" width="96" height="96">
-        <circle cx="48" cy="48" r="${r}" fill="none" stroke="#e2ebf3" stroke-width="11"/>
-        <circle cx="48" cy="48" r="${r}" fill="none" stroke="#0ea5e9" stroke-width="11"
-          stroke-dasharray="${c}" stroke-dashoffset="${offset}" stroke-linecap="round"
+        <circle cx="48" cy="48" r="${r}" fill="none" stroke="#e9e6dc" stroke-width="10"/>
+        <circle cx="48" cy="48" r="${r}" fill="none" stroke="#222326" stroke-width="10"
+          stroke-dasharray="${darkArc} ${c}" stroke-dashoffset="${-goldArc}"
           transform="rotate(-90 48 48)"/>
+        <circle cx="48" cy="48" r="${r}" fill="none" stroke="#f9d65c" stroke-width="10"
+          stroke-dasharray="${goldArc} ${c}" stroke-dashoffset="0" stroke-linecap="round"
+          transform="rotate(-90 48 48)"/>
+        <text x="48" y="52" text-anchor="middle" fill="#1f2023" font-size="16" font-weight="400">${matchPct}%</text>
       </svg>
     `;
   }
@@ -1918,6 +1934,62 @@ function getResolvedCardConfigs(scopedRows) {
   });
 }
 
+function renderCrextioProgressStrip(scopedRows, urgentCount) {
+  const stripEl = document.getElementById("crextioProgressStrip");
+  if (!stripEl) return;
+
+  const total = scopedRows.length;
+  if (!isConnected || total === 0 || sheetHeaders.length === 0) {
+    stripEl.innerHTML = `
+      <div class="cx-seg-item cx-seg-wide"><span class="cx-seg-label">ทั้งหมด</span><div class="cx-seg-pill dark"><span>0%</span></div></div>
+      <div class="cx-seg-item"><span class="cx-seg-label">หมวดที่ 1</span><div class="cx-seg-pill gold"><span>0%</span></div></div>
+      <div class="cx-seg-item"><span class="cx-seg-label">หมวดที่ 2</span><div class="cx-seg-pill hatched"><span>0%</span></div></div>
+      <div class="cx-seg-item cx-seg-compact"><span class="cx-seg-label">งานด่วน</span><div class="cx-seg-pill outline"><span>0</span></div></div>
+    `;
+    return;
+  }
+
+  const colInfo = getColumnValueCounts(selectedGroupCol, scopedRows);
+  const topGroups = colInfo.sortedGroups;
+  const g1 = topGroups[0] || ["ทั้งหมด", total];
+  const g2 = topGroups[1] || ["อื่นๆ", 0];
+  const g3 = topGroups[2] || ["ทั่วไป", 0];
+
+  const pct1 = Math.max(1, Math.round((g1[1] / total) * 100));
+  const pct2 = g2[1] > 0 ? Math.max(1, Math.round((g2[1] / total) * 100)) : 0;
+  const pct3 = g3[1] > 0 ? Math.max(1, Math.round((g3[1] / total) * 100)) : 0;
+  const urgentPct = urgentCount > 0 ? `${urgentCount}` : "0%";
+
+  const segments = [
+    { label: g1[0], text: `${pct1}%`, pillCls: "dark", flexVal: Math.max(1.4, pct1 / 22), filter: { col: selectedGroupCol, val: g1[0] } },
+    { label: g2[0], text: `${pct2}%`, pillCls: "gold", flexVal: Math.max(0.95, pct2 / 22), filter: g2[1] > 0 ? { col: selectedGroupCol, val: g2[0] } : null },
+    { label: g3[0], text: `${pct3}%`, pillCls: "hatched", flexVal: Math.max(0.95, pct3 / 22), filter: g3[1] > 0 ? { col: selectedGroupCol, val: g3[0] } : null },
+    { label: "งานด่วน", text: urgentCount > 0 ? `${urgentCount} ด่วน` : urgentPct, pillCls: urgentCount > 0 ? "urgent-pill" : "outline", flexVal: 0.85, filter: { col: URGENT_CARD_COL, val: "URGENT" } }
+  ];
+
+  stripEl.innerHTML = "";
+  segments.forEach(seg => {
+    const item = document.createElement("div");
+    item.className = "cx-seg-item";
+    item.style.flex = String(seg.flexVal.toFixed(2));
+    item.title = `คลิกเพื่อกรองเฉพาะ "${seg.label}"`;
+    item.innerHTML = `
+      <span class="cx-seg-label">${escapeHtml(seg.label)}</span>
+      <div class="cx-seg-pill ${seg.pillCls}"><span>${escapeHtml(seg.text)}</span></div>
+    `;
+    if (seg.filter) {
+      item.addEventListener("click", () => {
+        const isSame = activeCardFilter && activeCardFilter.col === seg.filter.col && activeCardFilter.val === seg.filter.val;
+        activeCardFilter = isSame ? null : seg.filter;
+        currentPage = 1;
+        renderAnalytics();
+        renderTable();
+      });
+    }
+    stripEl.appendChild(item);
+  });
+}
+
 function renderAnalytics() {
   const scopedRows = getScopedRows();
   const totalRows = scopedRows.length;
@@ -1926,11 +1998,19 @@ function renderAnalytics() {
   const urgentTotalCount = isConnected && totalCols > 0 ? scopedRows.filter(isUrgentRow).length : 0;
   syncRowLimitUI();
 
+  const greetingEl = document.getElementById("heroGreetingTitle");
+  if (greetingEl) {
+    greetingEl.textContent = isConnected && activeTabName
+      ? `ภาพรวมข้อมูลชีต ${activeTabName}`
+      : "สวัสดี, ภาพรวมงานสอบเทียบ";
+  }
+  renderCrextioProgressStrip(scopedRows, urgentTotalCount);
+
   // Top Right Metrics & Full Screen Bar
-  document.getElementById("heroTopRows").textContent = totalRows;
-  document.getElementById("heroTopCols").textContent = totalCols;
-  document.getElementById("heroTopFiltered").textContent = filtered.length;
-  document.getElementById("seeAllCount").textContent = totalRows;
+  document.getElementById("heroTopRows").textContent = totalRows.toLocaleString();
+  document.getElementById("heroTopCols").textContent = totalCols.toLocaleString();
+  document.getElementById("heroTopFiltered").textContent = filtered.length.toLocaleString();
+  document.getElementById("seeAllCount").textContent = totalRows.toLocaleString();
 
   const fsUrgentBadge = document.getElementById("fsUrgentCountBadge");
   if (fsUrgentBadge) fsUrgentBadge.textContent = `งานด่วน ${urgentTotalCount.toLocaleString()}`;
@@ -4031,8 +4111,8 @@ document.addEventListener("DOMContentLoaded", () => {
     }, 650);
   });
 
-  const dateLabel = new Date().toLocaleDateString("en-US", { weekday: "long", day: "numeric", month: "long" }).toUpperCase();
-  document.getElementById("currentDateEyebrow").textContent = `${dateLabel} • UNIVERSAL SHEETS SYNC`;
+  const dateLabel = new Date().toLocaleDateString("th-TH", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  document.getElementById("currentDateEyebrow").textContent = `${dateLabel} • ซิงก์ข้อมูลจาก Google Sheet อัตโนมัติ`;
 
   applyRoleUI();
   applyDirectoryCollapseUI();
@@ -4119,7 +4199,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!topRowSection) return;
     topRowSection.classList.toggle("is-row-fullscreen", active);
     if (toggleFsLabel) {
-      toggleFsLabel.textContent = active ? "ย่อกลับ" : "Full Screen";
+      toggleFsLabel.textContent = active ? "ย่อกลับ" : "เต็มจอ";
     }
     const toastContainer = document.getElementById("toastContainer");
     if (toastContainer) {

@@ -1,36 +1,45 @@
 :root {
-  /* Mira Reference Soft Editorial Canvas + Sky Blue Theme */
-  --bg-canvas: #f2f6fa;
-  --bg-card: #ffffff;
-  --bg-surface: #f7fafd;
-  --bg-sky-tint: #e8f4fd;
-  --bg-sky-tint-hover: #d8edfc;
-  --border-light: #e2ebf3;
-  --border-active: #0ea5e9;
+  /* Crextio Studio Warm Cream, Sunlit Butter-Gold & Matte Obsidian Palette */
+  --font-ui: 'Outfit', 'Anuphan', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 
-  --ink-primary: #0f172a;
-  --ink-secondary: #475569;
-  --ink-muted: #94a3b8;
+  --bg-canvas: #f5f3ec;
+  --bg-card: rgba(255, 255, 255, 0.80);
+  --bg-surface: #f4f2eb;
+  --bg-sky-tint: #fbf4d8;
+  --bg-sky-tint-hover: #f7eab8;
+  --border-light: rgba(34, 35, 38, 0.08);
+  --border-active: #222326;
 
-  /* Sky Blue Accents */
-  --sky-400: #38bdf8;
-  --sky-500: #0ea5e9;
-  --sky-600: #0284c7;
-  --sky-700: #0369a1;
-  --navy-900: #0b192c;
-  --navy-950: #07111e;
+  --ink-primary: #1f2023;
+  --ink-secondary: #5e6066;
+  --ink-muted: #929399;
 
-  /* Status Colors */
-  --mint-bg: #e0f7fa;
-  --mint-text: #00796b;
-  --blue-bg: #e0f2fe;
-  --blue-text: #0369a1;
+  /* Crextio Warm Accents */
+  --gold-300: #fde68a;
+  --gold-400: #f9d65c;
+  --gold-500: #eab308;
+  --charcoal-900: #222326;
+  --charcoal-800: #2f3136;
+
+  /* Mapped Legacy Tokens to Warm Crextio Equivalents */
+  --sky-400: #f9d65c;
+  --sky-500: #eab308;
+  --sky-600: #222326;
+  --sky-700: #1f2023;
+  --navy-900: #222326;
+  --navy-950: #17181b;
+
+  /* Soft Humanist Pastel Status Colors (Crextio Salary Badges) */
+  --mint-bg: #dcfce7;
+  --mint-text: #166534;
+  --blue-bg: #ede9fe;
+  --blue-text: #5b21b6;
   --amber-bg: #fef3c7;
-  --amber-text: #b45309;
+  --amber-text: #92400e;
   --coral-bg: #fee2e2;
   --coral-text: #b91c1c;
-  --indigo-bg: #e0e7ff;
-  --indigo-text: #4338ca;
+  --indigo-bg: #f3f1ea;
+  --indigo-text: #3f4045;
 }
 
 * {
@@ -40,11 +49,19 @@
 }
 
 body {
-  font-family: 'Instrument Sans', 'Inter', 'Noto Sans Thai', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: var(--font-ui);
   background-color: var(--bg-canvas);
+  background-image:
+    radial-gradient(ellipse 68% 58% at 88% 14%, rgba(250, 216, 108, 0.46) 0%, rgba(250, 224, 140, 0.18) 46%, transparent 78%),
+    radial-gradient(ellipse 55% 50% at 10% 88%, rgba(248, 224, 142, 0.24) 0%, transparent 72%),
+    linear-gradient(160deg, #f6f4ee 0%, #faf8f2 52%, #f4eedc 100%);
+  background-attachment: fixed;
   color: var(--ink-primary);
-  line-height: 1.5;
+  line-height: 1.55;
+  font-weight: 400;
+  letter-spacing: -0.005em;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 /* Optimized Website Page Container */
@@ -264,7 +281,7 @@ body {
 }
 
 .top-metric .metric-num {
-  font-family: 'Instrument Sans', 'Inter', 'Noto Sans Thai', sans-serif; font-variant-numeric: tabular-nums;
+  font-family: var(--font-ui); font-variant-numeric: tabular-nums;
   font-size: 1.85rem;
   font-weight: 500;
   line-height: 1.1;
@@ -439,7 +456,7 @@ body {
 }
 
 .sub-val-row strong {
-  font-family: 'Instrument Sans', 'Inter', 'Noto Sans Thai', sans-serif; font-variant-numeric: tabular-nums;
+  font-family: var(--font-ui); font-variant-numeric: tabular-nums;
   font-size: 1.75rem;
   font-weight: 600;
   color: var(--ink-primary);
@@ -511,7 +528,7 @@ body {
 }
 
 .giant-figure {
-  font-family: 'Instrument Sans', 'Inter', 'Noto Sans Thai', sans-serif; font-variant-numeric: tabular-nums;
+  font-family: var(--font-ui); font-variant-numeric: tabular-nums;
   font-size: 3.4rem;
   font-weight: 500;
   line-height: 1;
@@ -548,7 +565,7 @@ body {
 .equalizer-labels {
   display: flex;
   justify-content: space-between;
-  font-family: 'Instrument Sans', 'Inter', 'Noto Sans Thai', sans-serif; font-variant-numeric: tabular-nums;
+  font-family: var(--font-ui); font-variant-numeric: tabular-nums;
   font-size: 0.68rem;
   color: rgba(224, 242, 254, 0.75);
   margin-top: 6px;
@@ -582,7 +599,7 @@ body {
 }
 
 .d-stat-block strong {
-  font-family: 'Instrument Sans', 'Inter', 'Noto Sans Thai', sans-serif; font-variant-numeric: tabular-nums;
+  font-family: var(--font-ui); font-variant-numeric: tabular-nums;
   font-size: 1.35rem;
   font-weight: 600;
   color: var(--ink-primary);
@@ -699,7 +716,7 @@ body {
 }
 
 .plan-time {
-  font-family: 'Instrument Sans', 'Inter', 'Noto Sans Thai', sans-serif; font-variant-numeric: tabular-nums;
+  font-family: var(--font-ui); font-variant-numeric: tabular-nums;
   font-size: 0.72rem;
   color: var(--sky-700);
   flex-shrink: 0;
@@ -744,7 +761,7 @@ body {
 }
 
 .tech-pill-row span {
-  font-family: 'Instrument Sans', 'Inter', 'Noto Sans Thai', sans-serif; font-variant-numeric: tabular-nums;
+  font-family: var(--font-ui); font-variant-numeric: tabular-nums;
   font-size: 0.76rem;
   color: var(--sky-700);
 }
@@ -924,7 +941,7 @@ body {
 }
 
 .mono-sky {
-  font-family: 'Instrument Sans', 'Inter', 'Noto Sans Thai', sans-serif; font-variant-numeric: tabular-nums;
+  font-family: var(--font-ui); font-variant-numeric: tabular-nums;
   font-weight: 600;
   color: var(--sky-700);
 }
@@ -3534,4 +3551,615 @@ body:not(.is-admin) .admin-only-col {
 .bento-top-grid:-webkit-full-screen #jumpToAllJobsBtn,
 .bento-top-grid.is-row-fullscreen #jumpToAllJobsBtn {
   display: none;
+}
+
+/* ==========================================================================
+   Crextio Human-Crafted Editorial UX/UI Redesign System
+   ========================================================================== */
+.app-shell {
+  max-width: 1420px;
+  padding: 24px 36px 56px;
+  gap: 24px;
+}
+
+/* 1. Outlined Capsule Brand Mark & Floating Pill Topbar */
+.mira-topbar {
+  gap: 14px;
+  padding: 4px 0;
+}
+
+.brand-lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 20px;
+  border: 1px solid rgba(34, 35, 38, 0.24);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.46);
+  backdrop-filter: blur(8px);
+}
+
+.brand-lockup .web-emblem-badge,
+.brand-lockup .navbar-tmc-logo {
+  display: none;
+}
+
+.brand-name {
+  font-family: var(--font-ui);
+  font-weight: 400;
+  font-size: 1.08rem;
+  letter-spacing: -0.015em;
+  color: var(--charcoal-900);
+}
+
+.nav-pill-group {
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  box-shadow: 0 6px 22px rgba(34, 32, 26, 0.04);
+  padding: 5px;
+  gap: 4px;
+}
+
+.nav-tab {
+  font-weight: 400;
+  font-size: 0.86rem;
+  color: #52545a;
+  padding: 8px 20px;
+}
+
+.nav-tab.active {
+  background: var(--charcoal-900);
+  color: #ffffff;
+  font-weight: 500;
+  box-shadow: 0 4px 12px rgba(34, 35, 38, 0.18);
+}
+
+.user-pill,
+.sync-status-pill,
+.sound-alert-pill,
+.role-pill,
+.sheet-tab-pill {
+  background: rgba(255, 255, 255, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.94);
+  box-shadow: 0 4px 16px rgba(34, 32, 26, 0.035);
+  color: var(--charcoal-900);
+  font-weight: 400;
+  height: 38px;
+  padding: 0 15px;
+  backdrop-filter: blur(10px);
+}
+
+.user-pill:hover,
+.sync-status-pill:hover:not(:disabled),
+.sound-alert-pill:hover,
+.pill-outline-btn:hover:not(:disabled) {
+  background: #ffffff;
+  border-color: rgba(34, 35, 38, 0.22);
+  color: var(--charcoal-900);
+}
+
+.sound-alert-pill.active {
+  background: rgba(255, 255, 255, 0.9);
+  border-color: rgba(234, 179, 8, 0.45);
+  color: var(--charcoal-900);
+}
+
+.sound-alert-pill.active svg {
+  color: #d97706;
+}
+
+.status-dot {
+  background: #22c55e;
+}
+
+.cta-dark-pill {
+  background: var(--charcoal-900);
+  color: #ffffff;
+  font-weight: 400;
+  padding: 9px 20px;
+  box-shadow: 0 6px 16px rgba(34, 35, 38, 0.16);
+}
+
+.cta-dark-pill:hover:not(:disabled) {
+  background: #35373d;
+}
+
+.icon-circle-nav-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  background: rgba(255, 255, 255, 0.85);
+  color: var(--charcoal-900);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(34, 32, 26, 0.04);
+  transition: all 0.18s ease;
+}
+
+.icon-circle-nav-btn:hover {
+  background: var(--charcoal-900);
+  color: #ffffff;
+  border-color: var(--charcoal-900);
+}
+
+/* 2. Crextio Hero Greeting + Segmented Capsule Bar + Giant Light Numerals */
+.hero-header {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 20px;
+  padding: 6px 0 4px;
+}
+
+.hero-greeting-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.editorial-title {
+  font-family: var(--font-ui);
+  font-size: clamp(2rem, 3.1vw, 2.65rem);
+  font-weight: 300;
+  letter-spacing: -0.025em;
+  color: var(--charcoal-900);
+}
+
+.hero-date-subtle {
+  font-size: 0.84rem;
+  font-weight: 400;
+  color: #7c7d84;
+}
+
+.crextio-hero-strip {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 32px;
+  flex-wrap: wrap;
+}
+
+.crextio-capsule-bar {
+  flex: 1;
+  min-width: 300px;
+  max-width: 720px;
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.cx-seg-item {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 68px;
+  flex: 1;
+  cursor: pointer;
+  transition: transform 0.16s ease;
+}
+
+.cx-seg-item:hover {
+  transform: translateY(-2px);
+}
+
+.cx-seg-item.cx-seg-wide {
+  flex: 2.2;
+}
+
+.cx-seg-item.cx-seg-compact {
+  flex: 0.85;
+}
+
+.cx-seg-label {
+  font-size: 0.78rem;
+  font-weight: 400;
+  color: #5b5d63;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding-left: 6px;
+}
+
+.cx-seg-pill {
+  height: 44px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  padding: 0 16px;
+  font-size: 0.82rem;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.cx-seg-pill.dark {
+  background: var(--charcoal-900);
+  color: #ffffff;
+}
+
+.cx-seg-pill.gold {
+  background: var(--gold-400);
+  color: var(--charcoal-900);
+  font-weight: 500;
+}
+
+.cx-seg-pill.hatched {
+  background: repeating-linear-gradient(
+    -45deg,
+    rgba(255, 255, 255, 0.88) 0px,
+    rgba(255, 255, 255, 0.88) 5px,
+    rgba(34, 35, 38, 0.08) 5px,
+    rgba(34, 35, 38, 0.08) 10px
+  );
+  border: 1px solid rgba(34, 35, 38, 0.08);
+  color: var(--charcoal-900);
+}
+
+.cx-seg-pill.outline {
+  background: rgba(255, 255, 255, 0.45);
+  border: 1px solid rgba(34, 35, 38, 0.34);
+  color: var(--charcoal-900);
+  justify-content: center;
+}
+
+.cx-seg-pill.urgent-pill {
+  background: #fee2e2;
+  border: 1px solid #f87171;
+  color: #b91c1c;
+  font-weight: 500;
+  justify-content: center;
+}
+
+.hero-right-metrics {
+  display: flex;
+  align-items: flex-end;
+  gap: 36px;
+}
+
+.metric-top-line {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+}
+
+.metric-mini-icon {
+  color: #8b8d94;
+  align-self: center;
+  margin-top: 8px;
+}
+
+.top-metric .metric-num {
+  font-family: var(--font-ui);
+  font-size: clamp(2.4rem, 3.6vw, 3.35rem);
+  font-weight: 300;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  color: var(--charcoal-900);
+}
+
+.metric-caption {
+  font-size: 0.78rem;
+  font-weight: 400;
+  color: #6d6f76;
+  margin-top: 6px;
+  padding-left: 2px;
+}
+
+/* 3. Soft Translucent Cream Cards & Matte Obsidian Dark Card */
+.bento-card {
+  border-radius: 28px;
+  padding: 26px;
+}
+
+.white-card {
+  background: rgba(255, 255, 255, 0.76);
+  border: 1px solid rgba(255, 255, 255, 0.94);
+  box-shadow: 0 12px 34px rgba(36, 33, 24, 0.045);
+  backdrop-filter: blur(16px);
+}
+
+.card-head-row h2 {
+  font-family: var(--font-ui);
+  font-size: 1.18rem;
+  font-weight: 400;
+  letter-spacing: -0.015em;
+  color: var(--charcoal-900);
+}
+
+.card-subtitle {
+  font-size: 0.8rem;
+  font-weight: 400;
+  color: #85878e;
+}
+
+.pill-outline-btn {
+  background: rgba(255, 255, 255, 0.88);
+  border: 1px solid rgba(34, 35, 38, 0.11);
+  color: var(--charcoal-900);
+  font-weight: 400;
+}
+
+.add-card-pill-btn {
+  background: var(--gold-400);
+  border-color: rgba(234, 179, 8, 0.45);
+  color: var(--charcoal-900);
+  font-weight: 500;
+}
+
+.add-card-pill-btn:hover:not(:disabled) {
+  background: #f6cb38;
+  border-color: #eab308;
+}
+
+.circle-arrow-badge {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 1px solid rgba(34, 35, 38, 0.08);
+  color: var(--charcoal-900);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.95rem;
+  box-shadow: 0 4px 12px rgba(34, 32, 26, 0.04);
+}
+
+/* Sub-Metric Cards inside Workload Metrics */
+.sub-metric-item {
+  background: rgba(247, 245, 239, 0.88);
+  border: 1px solid rgba(34, 35, 38, 0.05);
+  border-radius: 20px;
+  padding: 16px;
+}
+
+.sub-metric-item:hover {
+  background: #ffffff;
+  border-color: rgba(34, 35, 38, 0.14);
+}
+
+.sub-metric-item.active {
+  background: var(--charcoal-900);
+  border-color: var(--charcoal-900);
+  color: #ffffff;
+}
+
+.sub-metric-item.active .sub-top,
+.sub-metric-item.active .sub-val-row strong,
+.sub-metric-item.active .sub-val-row small,
+.sub-metric-item.active .sub-desc,
+.sub-metric-item.active .card-slot-picker,
+.sub-metric-item.active .card-col-picker {
+  color: #ffffff;
+}
+
+.sub-metric-item.active .card-slot-picker option,
+.sub-metric-item.active .card-col-picker option {
+  color: var(--charcoal-900);
+  background: #ffffff;
+}
+
+.sub-metric-item.active .r-dot {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.sub-metric-item.active .r-tick {
+  background: var(--gold-400);
+}
+
+.sub-val-row strong {
+  font-weight: 300;
+  font-size: 1.95rem;
+  letter-spacing: -0.025em;
+}
+
+.tag-sky { background: #f3f1ea; color: #3f4045; }
+.tag-blue { background: #ede9fe; color: #5b21b6; }
+.tag-mint { background: #dcfce7; color: #166534; }
+.tag-coral { background: #fef3c7; color: #92400e; }
+
+.r-tick {
+  background: var(--gold-500);
+}
+
+/* Right Dark Obsidian Card ("Attendance Report" Crextio Reference Style) */
+.sky-gradient-card {
+  background: linear-gradient(155deg, #27282c 0%, #1d1e22 100%);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  box-shadow: 0 18px 40px rgba(24, 24, 27, 0.18);
+}
+
+.text-sky-soft {
+  color: rgba(255, 255, 255, 0.58) !important;
+}
+
+.dark-glass-pill {
+  background: rgba(255, 255, 255, 0.10);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #f4f4f5;
+  font-weight: 400;
+}
+
+.giant-figure {
+  font-weight: 300;
+  font-size: 3.5rem;
+  letter-spacing: -0.03em;
+}
+
+.giant-arrow-accent {
+  color: var(--gold-400);
+  font-size: 1.45rem;
+  font-weight: 400;
+}
+
+.giant-unit {
+  color: rgba(255, 255, 255, 0.65);
+  font-weight: 300;
+}
+
+/* Crextio Golden Circular Dot-Matrix inside Dark Card */
+.equalizer-scale {
+  display: grid !important;
+  grid-template-columns: repeat(12, 1fr);
+  gap: 8px;
+  height: auto !important;
+  padding: 10px 0 6px;
+  align-items: center;
+}
+
+.eq-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+  justify-self: center;
+  transition: background 0.25s ease, transform 0.25s ease;
+}
+
+.eq-dot.filled {
+  background: var(--gold-400);
+  box-shadow: 0 0 8px rgba(249, 214, 92, 0.35);
+}
+
+.eq-dot.soft {
+  background: rgba(255, 255, 255, 0.34);
+}
+
+.equalizer-labels {
+  color: rgba(255, 255, 255, 0.45);
+}
+
+/* Weekly Mini Bars & Queue Pills */
+.w-bar-pill.today {
+  background: var(--gold-400) !important;
+}
+
+.w-bar-pill.has-val {
+  background: var(--charcoal-900) !important;
+}
+
+.plan-row-pill {
+  background: rgba(255, 255, 255, 0.88);
+  border: 1px solid rgba(34, 35, 38, 0.06);
+  border-radius: 16px;
+}
+
+.plan-row-pill.done-tint {
+  background: rgba(255, 255, 255, 0.92);
+  border-color: rgba(34, 35, 38, 0.08);
+}
+
+.plan-row-pill.done-tint:hover {
+  background: var(--charcoal-900);
+  border-color: var(--charcoal-900);
+}
+
+.plan-row-pill.done-tint:hover .plan-title,
+.plan-row-pill.done-tint:hover .plan-time {
+  color: #ffffff;
+}
+
+.plan-row-pill.done-tint:hover .check-circle {
+  background: var(--gold-400);
+  border-color: var(--gold-400);
+  color: var(--charcoal-900);
+}
+
+.tech-pill-row.active,
+.tool-pill-btn.primary {
+  background: var(--charcoal-900);
+  border-color: var(--charcoal-900);
+  color: #ffffff;
+}
+
+/* 4. Crextio "Salary" Airy Data Table & Search Bar */
+.search-input-wrap {
+  background: #ffffff;
+  border: 1px solid rgba(34, 35, 38, 0.08);
+  border-radius: 999px;
+  box-shadow: 0 4px 14px rgba(34, 32, 26, 0.03);
+}
+
+.clean-input,
+.clean-select {
+  border-radius: 14px;
+  border-color: rgba(34, 35, 38, 0.11);
+  background: rgba(255, 255, 255, 0.92);
+  font-family: var(--font-ui);
+}
+
+.mira-table th {
+  font-weight: 400;
+  font-size: 0.78rem;
+  color: #82848b;
+  border-bottom: 1px solid rgba(34, 35, 38, 0.07);
+  background: rgba(252, 251, 248, 0.96) !important;
+}
+
+.mira-table td {
+  font-weight: 400;
+  color: #2b2c30;
+  border-bottom: 1px solid rgba(34, 35, 38, 0.05);
+}
+
+.mira-table tbody tr:hover:not(.urgent-row) {
+  background: rgba(255, 255, 255, 0.96);
+}
+
+.mono-sky {
+  color: var(--charcoal-900);
+  font-weight: 500;
+}
+
+/* Pastel Pill Badges with Leading Dot (Crextio Status Style) */
+.badge-tone-0 { background: #ede9fe !important; color: #5b21b6 !important; }
+.badge-tone-1 { background: #dcfce7 !important; color: #166534 !important; }
+.badge-tone-2 { background: #fef3c7 !important; color: #92400e !important; }
+.badge-tone-3 { background: #f3f1ea !important; color: #3f4045 !important; }
+.badge-tone-4 { background: #fce7f3 !important; color: #9d174d !important; }
+
+.page-btn.active {
+  background: var(--charcoal-900);
+  border-color: var(--charcoal-900);
+  color: #ffffff;
+}
+
+/* 5. Login Gate, Intro Splash & Fullscreen Warm Crextio Harmony */
+.intro-splash,
+.login-gate {
+  background:
+    radial-gradient(ellipse 70% 60% at 82% 18%, rgba(250, 216, 108, 0.50) 0%, transparent 70%),
+    linear-gradient(155deg, #f6f4ee 0%, #faf8f2 55%, #f5edd6 100%) !important;
+}
+
+.login-card,
+.modal-card {
+  border-radius: 28px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.98);
+  box-shadow: 0 20px 50px rgba(34, 32, 26, 0.08);
+  backdrop-filter: blur(18px);
+}
+
+.sum-stat-card.sky-highlight {
+  background: var(--charcoal-900) !important;
+  color: #ffffff !important;
+}
+
+.rank-bar-fill,
+.m-bar-col {
+  background: var(--charcoal-900) !important;
+}
+
+.bento-top-grid:fullscreen,
+.bento-top-grid:-webkit-full-screen,
+.bento-top-grid.is-row-fullscreen {
+  background:
+    radial-gradient(ellipse 70% 60% at 86% 14%, rgba(250, 216, 108, 0.48) 0%, transparent 72%),
+    linear-gradient(160deg, #f6f4ee 0%, #faf8f2 52%, #f4eedc 100%);
 }

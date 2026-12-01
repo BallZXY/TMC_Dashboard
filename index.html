@@ -5,14 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self' https://script.google.com https://docs.google.com https://*.googleusercontent.com; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests;">
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <meta name="app-version" content="20261201161546">
+  <meta name="app-version" content="20261201171257">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <title>TMC Calibration — Live Sheet Dashboard</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2716%27 fill=%27%230f294a%27/%3E%3Cpath d=%27M16 14h12v8h-6v24h-6zm20 0h12v34h-6V22h-6z%27 fill=%27%23ffffff%27/%3E%3Cpath d=%27M22 28c4-6 10-6 14 0s10 6 14 0%27 fill=%27none%27 stroke=%27%2338bdf8%27 stroke-width=%273.5%27 stroke-linecap=%27round%27/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="fonts/fonts.css?v=20261201161546">
-  <link rel="stylesheet" href="style.css?v=20261201161546">
+  <title>TMC Calibration — Workspace Dashboard</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2720%27 fill=%27%23222326%27/%3E%3Cpath d=%27M16 16h12v7h-6v25h-6zm20 0h12v32h-6V23h-6z%27 fill=%27%23ffffff%27/%3E%3Ccircle cx=%2746%27 cy=%2719%27 r=%275%27 fill=%27%23f9d65c%27/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="fonts/fonts.css?v=20261201171257">
+  <link rel="stylesheet" href="style.css?v=20261201171257">
 </head>
 <body>
 
@@ -68,7 +68,7 @@
   <line x1="48" y1="216" x2="492" y2="216" stroke="#e11d26" stroke-width="5" stroke-linecap="square"/>
 
   
-  <text x="270" y="242" text-anchor="middle" fill="#e11d26" font-family="'Instrument Sans', 'Inter', sans-serif" font-weight="700" font-size="15.5" letter-spacing="1.4">
+  <text x="270" y="242" text-anchor="middle" fill="#e11d26" font-family="'Outfit', 'Anuphan', sans-serif" font-weight="700" font-size="15.5" letter-spacing="1.4">
     THAI METROLOGY CALIBRATE CO., LTD.
   </text>
 </svg>
@@ -151,7 +151,7 @@
   <line x1="48" y1="216" x2="492" y2="216" stroke="#e11d26" stroke-width="5" stroke-linecap="square"/>
 
   
-  <text x="270" y="242" text-anchor="middle" fill="#e11d26" font-family="'Instrument Sans', 'Inter', sans-serif" font-weight="700" font-size="15.5" letter-spacing="1.4">
+  <text x="270" y="242" text-anchor="middle" fill="#e11d26" font-family="'Outfit', 'Anuphan', sans-serif" font-weight="700" font-size="15.5" letter-spacing="1.4">
     THAI METROLOGY CALIBRATE CO., LTD.
   </text>
 </svg>
@@ -326,7 +326,7 @@
   <line x1="48" y1="216" x2="492" y2="216" stroke="#e11d26" stroke-width="5" stroke-linecap="square"/>
 
   
-  <text x="270" y="242" text-anchor="middle" fill="#e11d26" font-family="'Instrument Sans', 'Inter', sans-serif" font-weight="700" font-size="15.5" letter-spacing="1.4">
+  <text x="270" y="242" text-anchor="middle" fill="#e11d26" font-family="'Outfit', 'Anuphan', sans-serif" font-weight="700" font-size="15.5" letter-spacing="1.4">
     THAI METROLOGY CALIBRATE CO., LTD.
   </text>
 </svg>
@@ -336,7 +336,7 @@
 
       
       <nav class="nav-pill-group" aria-label="Primary Navigation">
-        <button type="button" class="nav-tab active" data-view="overview">Overview</button>
+        <button type="button" class="nav-tab active" data-view="overview">Dashboard</button>
         <button type="button" class="nav-tab" data-view="jobs">Data Table</button>
         <button type="button" class="nav-tab" data-view="analytics">Summary</button>
       </nav>
@@ -346,13 +346,18 @@
         
         <select id="sheetTabSelect" class="sheet-tab-pill" title="เลือกชีตย่อย (Tab) ใน Google Sheet"></select>
 
+        <button type="button" class="user-pill" id="openModalBtn" title="ตั้งค่าการเชื่อมต่อ Google Sheet">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span id="navConnectLabel">Connect Sheet</span>
+        </button>
+
         <button type="button" class="sync-status-pill" id="refreshNowBtn" disabled title="ซิงก์ข้อมูลล่าสุดจาก Google Sheet">
           <span class="status-dot offline" id="syncDot"></span>
           <span id="syncText">Not connected</span>
         </button>
 
-        <button type="button" class="sound-alert-pill active" id="soundToggleBtn" title="เปิด/ปิดเสียงแจ้งเตือนเมื่อมีบรรทัดใหม่เข้า Google Sheet (คลิกเพื่อทดสอบเสียง)">
-          <svg id="soundIconOn" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+        <button type="button" class="sound-alert-pill active" id="soundToggleBtn" title="เปิด/ปิดเสียงแจ้งเตือนเมื่อมีบรรทัดใหม่เข้า Google Sheet">
+          <svg id="soundIconOn" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
           <span id="soundToggleLabel">เสียงเตือน: เปิด</span>
         </button>
 
@@ -361,40 +366,62 @@
           <span id="roleLabel">Viewer Mode</span>
         </button>
 
-        <button type="button" class="user-pill" id="openModalBtn">
-          <span class="avatar-circle">GS</span>
-          <span id="navConnectLabel">Connect Sheet</span>
+        <button type="button" class="cta-dark-pill admin-only" id="openAddJobBtn" disabled>+ เพิ่มข้อมูล</button>
+        <button type="button" class="icon-circle-nav-btn" id="gateLogoutBtn" title="ล็อกหน้าจอและออกจากระบบ" aria-label="ออกจากระบบ">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
         </button>
-
-        <button type="button" class="cta-dark-pill admin-only" id="openAddJobBtn" disabled>Add new row</button>
-        <button type="button" class="pill-outline-btn" id="gateLogoutBtn" title="ล็อกหน้าจอและออกจากระบบ">Logout</button>
       </div>
     </header>
 
     
     <section class="hero-header">
-      <div class="hero-left">
-        <div class="eyebrow-row">
-          <span class="eyebrow-dot"></span>
-          <span id="currentDateEyebrow">UNIVERSAL REAL-TIME GOOGLE SHEETS SYNC</span>
-        </div>
-        <h1 class="editorial-title">
-          Live sheet overview. <span class="muted-headline">Any columns &amp; rows.</span>
-        </h1>
+      <div class="hero-greeting-row">
+        <h1 class="editorial-title" id="heroGreetingTitle">สวัสดี, ภาพรวมงานวันนี้</h1>
+        <span class="hero-date-subtle" id="currentDateEyebrow">อัปเดตข้อมูลจาก Google Sheet อัตโนมัติ</span>
       </div>
 
-      <div class="hero-right-metrics">
-        <div class="top-metric">
-          <div class="metric-num" id="heroTopRows">0</div>
-          <div class="metric-caption"><i class="cap-dot sky"></i> Total rows</div>
+      <div class="crextio-hero-strip">
+        <div class="crextio-capsule-bar" id="crextioProgressStrip" aria-label="สัดส่วนภาพรวมข้อมูล">
+          <div class="cx-seg-item cx-seg-wide">
+            <span class="cx-seg-label">ทั้งหมด</span>
+            <div class="cx-seg-pill dark"><span>100%</span></div>
+          </div>
+          <div class="cx-seg-item">
+            <span class="cx-seg-label">กำลังดำเนินการ</span>
+            <div class="cx-seg-pill gold"><span>0%</span></div>
+          </div>
+          <div class="cx-seg-item">
+            <span class="cx-seg-label">หมวดรอง</span>
+            <div class="cx-seg-pill hatched"><span>0%</span></div>
+          </div>
+          <div class="cx-seg-item cx-seg-compact">
+            <span class="cx-seg-label">งานด่วน</span>
+            <div class="cx-seg-pill outline"><span>0%</span></div>
+          </div>
         </div>
-        <div class="top-metric">
-          <div class="metric-num muted-num" id="heroTopCols">0</div>
-          <div class="metric-caption"><i class="cap-dot cyan"></i> Columns</div>
-        </div>
-        <div class="top-metric">
-          <div class="metric-num muted-num" id="heroTopFiltered">0</div>
-          <div class="metric-caption"><i class="cap-dot amber"></i> Showing</div>
+
+        <div class="hero-right-metrics">
+          <div class="top-metric">
+            <div class="metric-top-line">
+              <svg class="metric-mini-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="18" height="16" rx="3"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+              <div class="metric-num" id="heroTopRows">0</div>
+            </div>
+            <div class="metric-caption">รายการทั้งหมด</div>
+          </div>
+          <div class="top-metric">
+            <div class="metric-top-line">
+              <svg class="metric-mini-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+              <div class="metric-num" id="heroTopCols">0</div>
+            </div>
+            <div class="metric-caption">คอลัมน์</div>
+          </div>
+          <div class="top-metric">
+            <div class="metric-top-line">
+              <svg class="metric-mini-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+              <div class="metric-num" id="heroTopFiltered">0</div>
+            </div>
+            <div class="metric-caption">กำลังแสดงผล</div>
+          </div>
         </div>
       </div>
     </section>
@@ -422,18 +449,18 @@
         <div class="bento-card white-card" id="workloadMetricsCard">
           <div class="card-head-row">
             <div>
-              <h2 id="breakdownCardTitle">Workload metrics to watch</h2>
-              <p class="card-subtitle" id="breakdownCardSub">เลือกคอลัมน์และค่าที่ต้องการแสดง หรือกดเพิ่มการ์ดสรุปยอดได้อิสระ</p>
+              <h2 id="breakdownCardTitle">สรุปยอดตามหมวดหมู่</h2>
+              <p class="card-subtitle" id="breakdownCardSub">เลือกคอลัมน์และค่าที่ต้องการแสดง หรือเพิ่มการ์ดสรุปยอดได้อิสระ</p>
             </div>
             <div class="u-flex-wrap-gap8">
               <select id="groupByColSelect" class="mini-pill-select" title="เปลี่ยนคอลัมน์หลักของการ์ดค่าเริ่มต้น"></select>
               <button type="button" class="pill-outline-btn add-card-pill-btn" id="quickAddCardBtn" title="เพิ่มช่องการ์ดสรุปยอดใบใหม่ทันที">+ เพิ่มการ์ด</button>
               <button type="button" class="pill-outline-btn" id="customizeCardsBtn" title="กำหนดการ์ดทั้งหมดและตั้งค่าแถวงานด่วน">กำหนดการ์ด</button>
               <button type="button" class="pill-outline-btn fs-expand-btn" id="toggleTopRowFullscreenBtn" title="ขยายเฉพาะแถวการ์ดนี้แบบเต็มหน้าจอ (Full Screen)">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
-                <span id="toggleTopRowFsLabel">Full Screen</span>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg>
+                <span id="toggleTopRowFsLabel">เต็มจอ</span>
               </button>
-              <button type="button" class="pill-outline-btn" id="jumpToAllJobsBtn">See all <span id="seeAllCount">0</span></button>
+              <button type="button" class="pill-outline-btn" id="jumpToAllJobsBtn">ดูตาราง <span id="seeAllCount">0</span></button>
             </div>
           </div>
 
@@ -446,15 +473,16 @@
         <div class="bento-card sky-gradient-card">
           <div class="card-head-row">
             <div>
-              <h2 class="text-white" id="heroCardTitle">Active sheet coverage</h2>
-              <p class="card-subtitle text-sky-soft" id="slaSubText">Connect any Google Sheet URL or Web App URL to visualize live data.</p>
+              <h2 class="text-white" id="heroCardTitle">ภาพรวมข้อมูลในชีต</h2>
+              <p class="card-subtitle text-sky-soft" id="slaSubText">เชื่อมต่อ Google Sheet เพื่อแสดงสถิติแบบเรียลไทม์</p>
             </div>
             <span class="dark-glass-pill" id="slaPendingPill">0 Cols</span>
           </div>
 
           <div class="hero-stat-display">
             <span class="giant-figure" id="heroCompletionRate">0</span>
-            <span class="giant-unit" id="heroCompletionUnit">total records</span>
+            <span class="giant-arrow-accent">&#8599;</span>
+            <span class="giant-unit" id="heroCompletionUnit">รายการ</span>
           </div>
 
           <div class="equalizer-scale" id="slaEqualizerScale"></div>
@@ -474,8 +502,8 @@
         <div class="bento-card white-card">
           <div class="card-head-row">
             <div>
-              <h2>Data density &amp; column fill</h2>
-              <p class="card-subtitle">Filter match ratio &amp; non-empty cell rate per column</p>
+              <h2>ความสมบูรณ์ของข้อมูล</h2>
+              <p class="card-subtitle">อัตราการกรองและข้อมูลที่กรอกในแต่ละคอลัมน์</p>
             </div>
             <span class="status-tag tag-sky" id="throughputBadge">Offline</span>
           </div>
@@ -484,11 +512,11 @@
             <div class="donut-wrapper" id="statusDonutContainer"></div>
             <div class="donut-stats">
               <div class="d-stat-block">
-                <span>Filtered rows</span>
+                <span>แถวที่แสดง</span>
                 <strong id="donutActiveCount">0</strong>
               </div>
               <div class="d-stat-block">
-                <span>Fill rate</span>
+                <span>อัตราข้อมูลครบ</span>
                 <strong id="donutOnTimeRate">0%</strong>
               </div>
             </div>
@@ -538,19 +566,19 @@
           <div>
             <div class="card-head-row">
               <div>
-                <h2 id="secondaryDimTitle">Quick group filter</h2>
-                <p class="card-subtitle" id="secondaryDimSub">Click any group below to filter table</p>
+                <h2 id="secondaryDimTitle">ตัวกรองหมวดหมู่ด่วน</h2>
+                <p class="card-subtitle" id="secondaryDimSub">คลิกเลือกกลุ่มด้านล่างเพื่อกรองตาราง</p>
               </div>
-              <span class="avatar-circle small">DATA</span>
+              <span class="circle-arrow-badge">&#8599;</span>
             </div>
 
             <div class="tech-chip-list" id="overviewTechList"></div>
           </div>
 
           <div class="quick-tool-bar">
-            <button type="button" class="tool-pill-btn" id="overviewExportBtn" disabled>Export CSV</button>
-            <button type="button" class="tool-pill-btn" id="overviewSyncBtn" disabled>Sync Now</button>
-            <button type="button" class="tool-pill-btn primary admin-only" id="overviewAddBtn" disabled>+ New Row</button>
+            <button type="button" class="tool-pill-btn" id="overviewExportBtn" disabled>ส่งออก CSV</button>
+            <button type="button" class="tool-pill-btn" id="overviewSyncBtn" disabled>ซิงก์ตอนนี้</button>
+            <button type="button" class="tool-pill-btn primary admin-only" id="overviewAddBtn" disabled>+ เพิ่มแถว</button>
           </div>
         </div>
       </section>
@@ -633,18 +661,18 @@
       <div class="card-head-row">
         <div>
           <div class="title-with-role">
-            <h2 id="directoryTitle">Sheet data directory</h2>
-            <span class="mode-tag viewer" id="directoryModeBadge">View Only</span>
+            <h2 id="directoryTitle">ตารางรายการข้อมูล</h2>
+            <span class="mode-tag viewer" id="directoryModeBadge">ดูข้อมูล</span>
           </div>
-          <p class="card-subtitle">Universal search across all columns &bull; Dynamic sorting &amp; live sync</p>
+          <p class="card-subtitle">ค้นหาได้ทุกคอลัมน์ คลิกหัวตารางเพื่อเรียงลำดับ และไฮไลต์งานด่วนอัตโนมัติ</p>
         </div>
         <div class="table-meta-right">
           <button type="button" class="active-filter-chip" id="activeFilterChip" title="คลิกเพื่อล้างตัวกรองการ์ดนี้"></button>
-          <span class="sub-count-pill" id="filteredCountBadge">Showing 0 of 0 rows</span>
-          <button type="button" class="pill-outline-btn" id="selectTableColsBtn" disabled title="เลือกเปิด/ปิดคอลัมน์ที่จะแสดงในตาราง">เลือกคอลัมน์ (<span id="visibleColsCountBadge">0/0</span>)</button>
-          <button type="button" class="pill-outline-btn" id="tableExportCsvBtn" disabled>Export CSV</button>
+          <span class="sub-count-pill" id="filteredCountBadge">0 รายการ</span>
+          <button type="button" class="pill-outline-btn" id="selectTableColsBtn" disabled title="เลือกเปิด/ปิดคอลัมน์ที่จะแสดงในตาราง">คอลัมน์ (<span id="visibleColsCountBadge">0/0</span>)</button>
+          <button type="button" class="pill-outline-btn" id="tableExportCsvBtn" disabled>ส่งออก CSV</button>
           <button type="button" class="pill-outline-btn collapse-toggle-btn" id="toggleDirectoryBtn" aria-expanded="true">
-            <span id="toggleDirectoryText">Hide Directory</span>
+            <span id="toggleDirectoryText">พับตาราง</span>
             <svg id="toggleDirectoryChevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>
           </button>
         </div>
@@ -1016,6 +1044,6 @@
   
   <div id="toastContainer" class="toast-container"></div>
 
-  <script src="app.js?v=20261201161546"></script>
+  <script src="app.js?v=20261201171257"></script>
 </body>
 </html>
