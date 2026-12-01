@@ -1003,7 +1003,251 @@ function hasConfiguredSheetSource() {
 
 let selectedGroupCol = safeGetLocal("GSHEET_GROUP_COL") || "";
 let activeCardFilter = null; // { col: string, val: string } when a specific KPI card is clicked
-let customCardConfigs = []; // [{ col: string, val: string }, ...] for Card 2, Card 3, Card 4
+let customCardConfigs = null; // null = use default 3 cards; Array = user-configured list of any length
+const URGENT_CARD_COL = "__URGENT__";
+
+let soundAlertEnabled = safeGetLocal("GSHEET_SOUND_ALERT") !== "false";
+let sharedAudioCtx = null;
+const rowAlertBaselineByTab = {};
+const newlyArrivedRowIndices = new Set();
+
+let urgentRuleConfig = { col: "__AUTO__", val: "__AUTO__" };
+
+function loadUrgentRuleConfig(sheetKey) {
+  try {
+    const raw = safeGetLocal(`GSHEET_URGENT_RULE_${sheetKey}`);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === "object") {
+        return {
+          col: String(parsed.col || "__AUTO__"),
+          val: String(parsed.val || "__AUTO__")
+        };
+      }
+    }
+  } catch (_) {}
+  return { col: "__AUTO__", val: "__AUTO__" };
+}
+
+function saveUrgentRuleConfig(sheetKey, cfg) {
+  try {
+    safeSetLocal(`GSHEET_URGENT_RULE_${sheetKey}`, JSON.stringify(cfg));
+  } catch (_) {}
+}
+
+function isUrgentValueInDedicatedCol(rawVal) {
+  const str = String(rawVal ?? "").trim();
+  if (!str) return false;
+  const lower = str.toLowerCase();
+  const nonUrgentSet = new Set([
+    "-", "--", "0", "false", "no", "n", "none", "normal", "regular", "standard",
+    "ปกติ", "งานปกติ", "ทั่วไป", "ธรรมดา", "ไม่ด่วน", "ไม่เร่งด่วน", "ไม่", "ไม่ใช่", "รอ", "(ว่าง)"
+  ]);
+  if (nonUrgentSet.has(lower)) return false;
+  if (lower.includes("ไม่ด่วน") || lower.includes("ไม่เร่งด่วน") || lower.includes("ปกติ")) return false;
+  return true;
+}
+
+function hasExplicitUrgentKeyword(rawVal) {
+  const str = String(rawVal ?? "").trim();
+  if (!str) return false;
+  const lower = str.toLowerCase();
+  if (lower.includes("ไม่ด่วน") || lower.includes("ไม่เร่งด่วน")) return false;
+  if (lower === "ด่วน" || lower === "urgent" || lower === "rush" || lower === "hot") return true;
+  return /(งานด่วน|ด่วนมาก|ด่วนพิเศษ|ด่วนที่สุด|เร่งด่วน|\burgent\b|\brush\b|\bexpress\b)/i.test(str);
+}
+
+function isUrgentHeaderName(colName) {
+  return /(ด่วน|เร่งด่วน|ความเร่งด่วน|urgent|rush|express)/i.test(String(colName || ""));
+}
+
+function isPriorityHeaderName(colName) {
+  return /(priority|ความสำคัญ|ระดับความสำคัญ)/i.test(String(colName || ""));
+}
+
+function isUrgentRow(row) {
+  if (!row || sheetHeaders.length === 0) return false;
+
+  if (urgentRuleConfig && urgentRuleConfig.col && urgentRuleConfig.col !== "__AUTO__" && sheetHeaders.includes(urgentRuleConfig.col)) {
+    const rawCell = String(row[urgentRuleConfig.col] ?? "").trim();
+    if (urgentRuleConfig.val && urgentRuleConfig.val !== "__AUTO__") {
+      return (rawCell || "(ว่าง)") === urgentRuleConfig.val;
+    }
+    return isUrgentValueInDedicatedCol(rawCell);
+  }
+
+  for (let i = 0; i < sheetHeaders.length; i++) {
+    const col = sheetHeaders[i];
+    const val = row[col];
+    if (isUrgentHeaderName(col) && isUrgentValueInDedicatedCol(val)) {
+      return true;
+    }
+    if (isPriorityHeaderName(col)) {
+      const s = String(val ?? "").trim().toLowerCase();
+      if (s && !s.includes("ไม่ด่วน") && /(ด่วน|เร่งด่วน|urgent|high|critical|rush|express|สูงสุด|มาก)/i.test(s)) {
+        return true;
+      }
+    }
+    if (hasExplicitUrgentKeyword(val)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function isUrgentCellDisplay(colName, cellVal) {
+  if (!cellVal) return false;
+  if (urgentRuleConfig && urgentRuleConfig.col !== "__AUTO__") {
+    if (colName !== urgentRuleConfig.col) return false;
+    if (urgentRuleConfig.val && urgentRuleConfig.val !== "__AUTO__") {
+      return (String(cellVal).trim() || "(ว่าง)") === urgentRuleConfig.val;
+    }
+    return isUrgentValueInDedicatedCol(cellVal);
+  }
+  if (isUrgentHeaderName(colName)) return isUrgentValueInDedicatedCol(cellVal);
+  return hasExplicitUrgentKeyword(cellVal);
+}
+
+function ensureAudioContextUnlocked() {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return null;
+    if (!sharedAudioCtx) {
+      sharedAudioCtx = new AudioCtx();
+    }
+    if (sharedAudioCtx.state === "suspended") {
+      sharedAudioCtx.resume().catch(() => {});
+    }
+    return sharedAudioCtx;
+  } catch (_) {
+    return null;
+  }
+}
+
+function playNotificationChime(isUrgent = false) {
+  if (!soundAlertEnabled) return;
+  const ctx = ensureAudioContextUnlocked();
+  if (!ctx) return;
+
+  try {
+    const scheduleTone = (freq, startOffset, duration, peakGain = 0.18, waveType = "triangle") => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = waveType;
+      osc.frequency.setValueAtTime(freq, ctx.currentTime + startOffset);
+
+      gain.gain.setValueAtTime(0.0001, ctx.currentTime + startOffset);
+      gain.gain.exponentialRampToValueAtTime(peakGain, ctx.currentTime + startOffset + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + startOffset + duration);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(ctx.currentTime + startOffset);
+      osc.stop(ctx.currentTime + startOffset + duration + 0.03);
+    };
+
+    if (isUrgent) {
+      // เสียงแจ้งเตือนงานด่วน (Urgent Double Alert Chime)
+      const pattern = [
+        [659.25, 0.00, 0.16],
+        [987.77, 0.14, 0.16],
+        [1318.51, 0.28, 0.24],
+        [659.25, 0.62, 0.16],
+        [987.77, 0.76, 0.16],
+        [1318.51, 0.90, 0.32]
+      ];
+      pattern.forEach(([f, t, d]) => scheduleTone(f, t, d, 0.24, "sawtooth"));
+    } else {
+      // เสียงแจ้งเตือนมีบรรทัดใหม่เข้า Sheet (Crystal Ascending Chime)
+      const pattern = [
+        [587.33, 0.00, 0.18],
+        [880.00, 0.13, 0.18],
+        [1174.66, 0.26, 0.34],
+        [880.00, 0.68, 0.15],
+        [1174.66, 0.81, 0.38]
+      ];
+      pattern.forEach(([f, t, d]) => scheduleTone(f, t, d, 0.22, "triangle"));
+    }
+  } catch (_) {}
+}
+
+function showNewRowNotificationBanner(newRows, hasUrgent) {
+  const container = document.getElementById("toastContainer");
+  if (!container || newRows.length === 0) return;
+
+  const latest = newRows[newRows.length - 1];
+  const c1 = sheetHeaders[0] ? String(latest[sheetHeaders[0]] || "").trim() : "";
+  const c2 = sheetHeaders[1] ? String(latest[sheetHeaders[1]] || "").trim() : "";
+  const summaryLabel = [c1, c2].filter(Boolean).join(" • ") || `Row #${latest._rowIndex || "-"}`;
+
+  const toast = document.createElement("div");
+  toast.className = `toast ${hasUrgent ? "toast-urgent-row" : "toast-new-row"}`;
+  const headText = hasUrgent
+    ? `แจ้งเตือนงานด่วนใหม่! (+${newRows.length} แถว)`
+    : `มีข้อมูลบรรทัดใหม่เข้า Sheet (+${newRows.length} แถว)`;
+  toast.innerHTML = `
+    <div class="toast-alert-head">${escapeHtml(headText)}</div>
+    <div class="toast-alert-sub">${escapeHtml(summaryLabel)}</div>
+  `;
+  container.appendChild(toast);
+  setTimeout(() => toast.remove(), 7500);
+
+  if ("Notification" in window && Notification.permission === "granted") {
+    try {
+      new Notification(headText, { body: summaryLabel });
+    } catch (_) {}
+  }
+}
+
+function detectAndNotifyNewRows() {
+  const tabKey = activeTabName || "default";
+  const substantive = rowsData.filter(isSubstantiveDataRow);
+  const currentIndices = new Set(substantive.map(r => Number(r._rowIndex || 0)).filter(n => n > 0));
+  const maxIdx = substantive.reduce((mx, r) => Math.max(mx, Number(r._rowIndex || 0)), 0);
+
+  const prev = rowAlertBaselineByTab[tabKey];
+  if (!prev || !prev.initialized) {
+    rowAlertBaselineByTab[tabKey] = {
+      initialized: true,
+      count: substantive.length,
+      maxIdx,
+      indices: currentIndices
+    };
+    return;
+  }
+
+  let detectedNewRows = [];
+  if (substantive.length > prev.count) {
+    detectedNewRows = substantive.filter(r => !prev.indices.has(Number(r._rowIndex || 0)));
+    if (detectedNewRows.length === 0) {
+      const delta = substantive.length - prev.count;
+      detectedNewRows = substantive.slice(-delta);
+    }
+  } else if (maxIdx > prev.maxIdx) {
+    detectedNewRows = substantive.filter(r => Number(r._rowIndex || 0) > prev.maxIdx);
+  }
+
+  rowAlertBaselineByTab[tabKey] = {
+    initialized: true,
+    count: substantive.length,
+    maxIdx,
+    indices: currentIndices
+  };
+
+  if (detectedNewRows.length > 0) {
+    detectedNewRows.forEach(r => {
+      if (r._rowIndex) {
+        newlyArrivedRowIndices.add(r._rowIndex);
+        setTimeout(() => {
+          newlyArrivedRowIndices.delete(r._rowIndex);
+        }, 25000);
+      }
+    });
+    const hasUrgent = detectedNewRows.some(isUrgentRow);
+    playNotificationChime(hasUrgent);
+    showNewRowNotificationBanner(detectedNewRows, hasUrgent);
+  }
+}
 
 function loadCustomCardConfigs(sheetKey) {
   try {
@@ -1013,7 +1257,7 @@ function loadCustomCardConfigs(sheetKey) {
       if (Array.isArray(parsed)) return parsed;
     }
   } catch (_) {}
-  return [];
+  return null;
 }
 
 function saveCustomCardConfigs(sheetKey, configs) {
@@ -1306,14 +1550,18 @@ function applyDirectoryCollapseUI() {
 function updateConnectionState(stateText, statusType = "offline") {
   const syncTextEl = document.getElementById("syncText");
   const syncDotEl = document.getElementById("syncDot");
+  const fsMetaEl = document.getElementById("fsSyncMetaText");
+  const fsDotEl = document.getElementById("fsSyncDot");
 
   if (syncTextEl) syncTextEl.textContent = stateText;
+  if (fsMetaEl) fsMetaEl.textContent = stateText;
 
-  if (syncDotEl) {
-    syncDotEl.className = "status-dot";
-    if (statusType === "offline") syncDotEl.classList.add("offline");
-    if (statusType === "syncing") syncDotEl.classList.add("syncing");
-  }
+  [syncDotEl, fsDotEl].forEach(dot => {
+    if (!dot) return;
+    dot.className = "status-dot";
+    if (statusType === "offline") dot.classList.add("offline");
+    if (statusType === "syncing") dot.classList.add("syncing");
+  });
 
   const hasSource = hasConfiguredSheetSource();
   const canWrite = Boolean(isConnected && connectionMode === "apps_script");
@@ -1337,6 +1585,8 @@ function updateConnectionState(stateText, statusType = "offline") {
 
 // วิเคราะห์คอลัมน์อัตโนมัติเพื่อหาคอลัมน์หมวดหมู่ (เช่น Status, ประเภท, แผนก) มาทำ KPI Cards
 function detectBestGroupingColumns() {
+  urgentRuleConfig = loadUrgentRuleConfig(activeTabName || "default");
+
   if (sheetHeaders.length === 0 || rowsData.length === 0) {
     selectedGroupCol = "";
     selectedSecondaryCol = "";
@@ -1499,34 +1749,80 @@ function renderLatestRecordsPreview() {
   }).join("");
 }
 
+function getResolvedCardConfigs(scopedRows) {
+  const defaultColInfo = getColumnValueCounts(selectedGroupCol, scopedRows);
+  const rawList = Array.isArray(customCardConfigs)
+    ? customCardConfigs
+    : [0, 1, 2].map(i => ({
+        col: selectedGroupCol,
+        val: defaultColInfo.orderedValues[i] || defaultColInfo.orderedValues[0] || "(ว่าง)"
+      }));
+
+  return rawList.map((saved, slotIdx) => {
+    if (saved && saved.col === URGENT_CARD_COL) {
+      return { col: URGENT_CARD_COL, val: "URGENT", counts: {}, orderedValues: ["URGENT"] };
+    }
+    const col = (saved && saved.col && sheetHeaders.includes(saved.col)) ? saved.col : selectedGroupCol;
+    const colInfo = getColumnValueCounts(col, scopedRows);
+    let val = (saved && saved.val && colInfo.orderedValues.includes(saved.val)) ? saved.val : "";
+    if (!val) {
+      val = colInfo.orderedValues[slotIdx] || colInfo.orderedValues[0] || "(ว่าง)";
+    }
+    return { col, val, counts: colInfo.counts, orderedValues: colInfo.orderedValues };
+  });
+}
+
 function renderAnalytics() {
   const scopedRows = getScopedRows();
   const totalRows = scopedRows.length;
   const totalCols = sheetHeaders.length;
   const filtered = getFilteredAndSortedRows();
+  const urgentTotalCount = isConnected && totalCols > 0 ? scopedRows.filter(isUrgentRow).length : 0;
   syncRowLimitUI();
 
-  // Top Right Metrics
+  // Top Right Metrics & Full Screen Bar
   document.getElementById("heroTopRows").textContent = totalRows;
   document.getElementById("heroTopCols").textContent = totalCols;
   document.getElementById("heroTopFiltered").textContent = filtered.length;
   document.getElementById("seeAllCount").textContent = totalRows;
 
-  // Group-By Column Selector & Customize Button
+  const fsUrgentBadge = document.getElementById("fsUrgentCountBadge");
+  if (fsUrgentBadge) fsUrgentBadge.textContent = `งานด่วน ${urgentTotalCount.toLocaleString()}`;
+  const fsSheetTitle = document.getElementById("fsSheetTitle");
+  if (fsSheetTitle) fsSheetTitle.textContent = activeTabName ? `Sheet "${activeTabName}" — Live Monitor` : "TMC Live Workload Monitor";
+
+  // Urgent Filter Button in Table Toolbar
+  const urgentFilterBtn = document.getElementById("urgentOnlyFilterBtn");
+  const urgentFilterText = document.getElementById("urgentFilterBtnText");
+  if (urgentFilterBtn && urgentFilterText) {
+    if (isConnected && totalCols > 0) {
+      urgentFilterBtn.style.display = "inline-flex";
+      urgentFilterText.textContent = `งานด่วน (${urgentTotalCount.toLocaleString()})`;
+      const isUrgentActive = Boolean(activeCardFilter && activeCardFilter.col === URGENT_CARD_COL);
+      urgentFilterBtn.classList.toggle("active", isUrgentActive);
+    } else {
+      urgentFilterBtn.style.display = "none";
+    }
+  }
+
+  // Group-By Column Selector, Quick Add Card & Customize Button
   const groupSelect = document.getElementById("groupByColSelect");
+  const quickAddBtn = document.getElementById("quickAddCardBtn");
   const customizeBtn = document.getElementById("customizeCardsBtn");
   if (sheetHeaders.length > 0 && isConnected) {
     groupSelect.style.display = "inline-block";
+    if (quickAddBtn) quickAddBtn.style.display = "inline-block";
     customizeBtn.style.display = "inline-block";
     groupSelect.innerHTML = sheetHeaders.map(h =>
       `<option value="${escapeHtml(h)}" ${h === selectedGroupCol ? "selected" : ""}>Column: ${escapeHtml(h)}</option>`
     ).join("");
   } else {
     groupSelect.style.display = "none";
+    if (quickAddBtn) quickAddBtn.style.display = "none";
     customizeBtn.style.display = "none";
   }
 
-  // Dynamic 4-Column Sub-Metrics Grid
+  // Dynamic N-Card Sub-Metrics Grid
   const metricsGrid = document.getElementById("dynamicSubMetricsGrid");
   const colFilterSelect = document.getElementById("dynamicColFilterSelect");
   metricsGrid.innerHTML = "";
@@ -1562,19 +1858,7 @@ function renderAnalytics() {
         return `<option value="${escapeHtml(val)}" ${isSel ? "selected" : ""}>${escapeHtml(val)} (${cnt})</option>`;
       }).join("");
 
-    // เตรียมค่าเริ่มต้นสำหรับการ์ดช่องที่ 2, 3, 4 (รองรับคอลัมน์แยกอิสระในแต่ละการ์ด!)
-    const defaultColInfo = getColumnValueCounts(selectedGroupCol, scopedRows);
-    const resolvedConfigs = [0, 1, 2].map(slotIdx => {
-      const saved = customCardConfigs[slotIdx];
-      const col = (saved && saved.col && sheetHeaders.includes(saved.col)) ? saved.col : selectedGroupCol;
-      const colInfo = getColumnValueCounts(col, scopedRows);
-      let val = (saved && saved.val && colInfo.orderedValues.includes(saved.val)) ? saved.val : "";
-      if (!val) {
-        // เลือกค่าอันดับต้นๆ ที่ไม่ซ้ำกับช่องก่อนหน้าในคอลัมน์เดียวกัน
-        val = colInfo.orderedValues[slotIdx] || colInfo.orderedValues[0] || "(ว่าง)";
-      }
-      return { col, val, counts: colInfo.counts, orderedValues: colInfo.orderedValues };
-    });
+    const resolvedConfigs = getResolvedCardConfigs(scopedRows);
 
     const isAllActive = !activeCardFilter;
     const cardsData = [
@@ -1587,12 +1871,32 @@ function renderAnalytics() {
         tagClass: "tag-sky",
         count: totalRows,
         desc: `${totalCols} columns detected`,
-        isActive: isAllActive
+        isActive: isAllActive,
+        isUrgentCard: false
       }
     ];
 
-    const tagStyles = ["tag-blue", "tag-mint", "tag-coral"];
+    const tagStyles = ["tag-blue", "tag-mint", "tag-coral", "tag-sky"];
     resolvedConfigs.forEach((cfg, i) => {
+      if (cfg.col === URGENT_CARD_COL) {
+        const pct = totalRows > 0 ? Math.round((urgentTotalCount / totalRows) * 100) : 0;
+        const isCardActive = Boolean(activeCardFilter && activeCardFilter.col === URGENT_CARD_COL);
+        cardsData.push({
+          slotIdx: i,
+          col: URGENT_CARD_COL,
+          val: "URGENT",
+          orderedValues: ["URGENT"],
+          title: "งานด่วน (Urgent)",
+          tag: `${pct}%`,
+          tagClass: "tag-urgent",
+          count: urgentTotalCount,
+          desc: "แถวด่วนสีแดงทั้งหมด",
+          isActive: isCardActive,
+          isUrgentCard: true
+        });
+        return;
+      }
+
       const cnt = cfg.counts[cfg.val] || 0;
       const pct = totalRows > 0 ? Math.round((cnt / totalRows) * 100) : 0;
       const isCardActive = Boolean(activeCardFilter && activeCardFilter.col === cfg.col && activeCardFilter.val === cfg.val);
@@ -1606,40 +1910,71 @@ function renderAnalytics() {
         tagClass: tagStyles[i % tagStyles.length],
         count: cnt,
         desc: `in ${cfg.col}`,
-        isActive: isCardActive
+        isActive: isCardActive,
+        isUrgentCard: false
       });
     });
 
     cardsData.forEach((c, idx) => {
       const cardEl = document.createElement("div");
-      cardEl.className = `sub-metric-item ${c.isActive ? "active" : ""}`;
+      cardEl.className = `sub-metric-item ${c.isUrgentCard ? "urgent-card" : ""} ${c.isActive ? "active" : ""}`.trim();
 
-      const titleHtml = c.slotIdx === -1
-        ? `<span class="u-truncate">${escapeHtml(c.title)}</span>`
-        : `<select class="card-slot-picker" data-slot="${c.slotIdx}" title="คลิกเพื่อเปลี่ยนค่า (Value) ที่แสดงในการ์ดนี้">
+      let titleHtml = "";
+      if (c.slotIdx === -1 || c.isUrgentCard) {
+        titleHtml = `<span class="u-truncate">${escapeHtml(c.title)}</span>`;
+      } else {
+        titleHtml = `<select class="card-slot-picker" data-slot="${c.slotIdx}" title="คลิกเพื่อเปลี่ยนค่า (Value) ที่แสดงในการ์ดนี้">
             ${c.orderedValues.map(v => `<option value="${escapeHtml(v)}" ${v === c.val ? "selected" : ""}>${escapeHtml(v)}</option>`).join("")}
            </select>`;
+      }
+
+      const removeBtnHtml = c.slotIdx >= 0
+        ? `<button type="button" class="card-remove-btn" data-remove-slot="${c.slotIdx}" title="ลบการ์ดใบนี้ออก" aria-label="ลบการ์ด">&times;</button>`
+        : "";
 
       const descHtml = c.slotIdx === -1
         ? `<div class="sub-desc">${escapeHtml(c.desc)}</div>`
         : `<div class="sub-desc">
-            <select class="card-col-picker" data-slot="${c.slotIdx}" title="คลิกเพื่อเปลี่ยนคอลัมน์ (Column) ของการ์ดใบนี้">
-              ${sheetHeaders.map(h => `<option value="${escapeHtml(h)}" ${h === c.col ? "selected" : ""}>in ${escapeHtml(h)}</option>`).join("")}
+            <select class="card-col-picker" data-slot="${c.slotIdx}" title="คลิกเพื่อเปลี่ยนคอลัมน์ (Column) หรือสลับเป็นการ์ดงานด่วน">
+              <option value="${URGENT_CARD_COL}" ${c.isUrgentCard ? "selected" : ""}>[ด่วน] งานด่วนทั้งหมด</option>
+              ${sheetHeaders.map(h => `<option value="${escapeHtml(h)}" ${!c.isUrgentCard && h === c.col ? "selected" : ""}>in ${escapeHtml(h)}</option>`).join("")}
             </select>
            </div>`;
 
       cardEl.innerHTML = `
         <div class="sub-top">
           ${titleHtml}
-          <span class="status-tag ${c.tagClass}">${escapeHtml(c.tag)}</span>
+          <div class="sub-top-right">
+            <span class="status-tag ${c.tagClass}">${escapeHtml(c.tag)}</span>
+            ${removeBtnHtml}
+          </div>
         </div>
         <div class="sub-val-row">
-          <strong>${c.count}</strong>
+          <strong>${c.count.toLocaleString()}</strong>
           <small>rows</small>
         </div>
         ${descHtml}
         <div class="dot-ruler" id="dynRuler_${idx}"></div>
       `;
+
+      // ลบการ์ดใบนี้
+      const remBtn = cardEl.querySelector(".card-remove-btn");
+      if (remBtn) {
+        remBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const sIdx = Number(remBtn.dataset.removeSlot);
+          const nextConfigs = resolvedConfigs.map(rc => ({ col: rc.col, val: rc.val }));
+          const removed = nextConfigs.splice(sIdx, 1)[0];
+          customCardConfigs = nextConfigs;
+          saveCustomCardConfigs(activeTabName || "default", customCardConfigs);
+          if (removed && activeCardFilter && activeCardFilter.col === removed.col && activeCardFilter.val === removed.val) {
+            activeCardFilter = null;
+          }
+          renderAnalytics();
+          renderTable();
+          showToast("ลบการ์ดออกเรียบร้อยแล้ว");
+        });
+      }
 
       // เปลี่ยนค่า (Value) ภายในการ์ดใบนี้โดยเฉพาะ
       const slotPicker = cardEl.querySelector(".card-slot-picker");
@@ -1669,18 +2004,22 @@ function renderAnalytics() {
           e.stopPropagation();
           const sIdx = Number(colPicker.dataset.slot);
           const newCol = e.target.value;
-          const newColInfo = getColumnValueCounts(newCol, scopedRows);
-          const defaultValForNewCol = newColInfo.orderedValues[0] || "(ว่าง)";
           const nextConfigs = resolvedConfigs.map(rc => ({ col: rc.col, val: rc.val }));
-          nextConfigs[sIdx] = { col: newCol, val: defaultValForNewCol };
+          if (newCol === URGENT_CARD_COL) {
+            nextConfigs[sIdx] = { col: URGENT_CARD_COL, val: "URGENT" };
+          } else {
+            const newColInfo = getColumnValueCounts(newCol, scopedRows);
+            const defaultValForNewCol = newColInfo.orderedValues[0] || "(ว่าง)";
+            nextConfigs[sIdx] = { col: newCol, val: defaultValForNewCol };
+          }
           customCardConfigs = nextConfigs;
           saveCustomCardConfigs(activeTabName || "default", customCardConfigs);
           if (activeCardFilter) {
-            activeCardFilter = { col: newCol, val: defaultValForNewCol };
+            activeCardFilter = { col: nextConfigs[sIdx].col, val: nextConfigs[sIdx].val };
           }
           renderAnalytics();
           renderTable();
-          showToast(`เปลี่ยนคอลัมน์ของการ์ดช่องที่ ${sIdx + 2} เป็น "${newCol}" แล้ว`);
+          showToast(newCol === URGENT_CARD_COL ? "เปลี่ยนเป็นการ์ดงานด่วนแล้ว" : `เปลี่ยนคอลัมน์เป็น "${newCol}" แล้ว`);
         });
       }
 
@@ -2005,8 +2344,12 @@ function getFilteredAndSortedRows() {
   const scopedRows = getScopedRows();
   const filtered = scopedRows.filter(row => {
     if (activeCardFilter && activeCardFilter.col) {
-      const val = String(row[activeCardFilter.col] ?? "").trim() || "(ว่าง)";
-      if (val !== activeCardFilter.val) return false;
+      if (activeCardFilter.col === URGENT_CARD_COL) {
+        if (!isUrgentRow(row)) return false;
+      } else {
+        const val = String(row[activeCardFilter.col] ?? "").trim() || "(ว่าง)";
+        if (val !== activeCardFilter.val) return false;
+      }
     }
 
     if (selectedSecondaryCol && selectedSecondaryValue !== "ALL") {
@@ -2075,7 +2418,9 @@ function renderTable() {
   if (filterChip) {
     if (activeCardFilter && activeCardFilter.col) {
       filterChip.style.display = "inline-flex";
-      filterChip.textContent = `${activeCardFilter.col}: ${activeCardFilter.val} ×`;
+      filterChip.textContent = activeCardFilter.col === URGENT_CARD_COL
+        ? "เฉพาะงานด่วน (สีแดง) ×"
+        : `${activeCardFilter.col}: ${activeCardFilter.val} ×`;
     } else {
       filterChip.style.display = "none";
     }
@@ -2171,6 +2516,13 @@ function renderTable() {
 
   pageRows.forEach(row => {
     const tr = document.createElement("tr");
+    const rowUrgent = isUrgentRow(row);
+    if (rowUrgent) {
+      tr.classList.add("urgent-row");
+    }
+    if (row._rowIndex && newlyArrivedRowIndices.has(row._rowIndex)) {
+      tr.classList.add("newly-arrived-row");
+    }
 
     activeCols.forEach((col, cIdx) => {
       const td = document.createElement("td");
@@ -2178,7 +2530,15 @@ function renderTable() {
 
       if (cIdx === 0) {
         td.className = "mono-sky";
-        td.textContent = cellVal || "-";
+        const textSpan = document.createElement("span");
+        textSpan.textContent = cellVal || "-";
+        td.appendChild(textSpan);
+        if (rowUrgent) {
+          const uBadge = document.createElement("span");
+          uBadge.className = "urgent-row-badge";
+          uBadge.textContent = "ด่วน";
+          td.appendChild(uBadge);
+        }
       } else if (col === selectedGroupCol && groupOptions.length >= 2 && groupOptions.length <= 12) {
         const toneClass = getBadgeToneClass(cellVal);
         if (canEditRows) {
@@ -2202,6 +2562,8 @@ function renderTable() {
         } else {
           td.innerHTML = `<span class="status-readonly-badge ${toneClass}">${escapeHtml(cellVal || "-")}</span>`;
         }
+      } else if (rowUrgent && isUrgentCellDisplay(col, cellVal)) {
+        td.innerHTML = `<span class="urgent-cell-pill">${escapeHtml(cellVal)}</span>`;
       } else {
         td.textContent = cellVal;
       }
@@ -2594,6 +2956,7 @@ async function fetchFromSheet(force = false) {
     updateTabSelectorUI();
     visibleTableHeaders = loadVisibleHeaders(activeTabName || "default", sheetHeaders);
     detectBestGroupingColumns();
+    detectAndNotifyNewRows();
     renderAnalytics();
     renderTable();
   } catch (err) {
@@ -3517,15 +3880,155 @@ document.addEventListener("DOMContentLoaded", () => {
     fetchFromSheet(true);
   });
 
-  // เลือกเปลี่ยนคอลัมน์หลักพร้อมกันทั้ง 3 การ์ด (หรือเลือกแยกแต่ละการ์ดได้เอง)
+  // ระบบเปิด/ปิดเสียงแจ้งเตือนเมื่อมีบรรทัดใหม่ + โหมด Full Screen เฉพาะแถวการ์ดด้านบน
+  const syncSoundToggleUI = () => {
+    const btnMain = document.getElementById("soundToggleBtn");
+    const lblMain = document.getElementById("soundToggleLabel");
+    const btnFs = document.getElementById("fsSoundToggleBtn");
+    const lblFs = document.getElementById("fsSoundToggleLabel");
+    const txt = soundAlertEnabled ? "เสียงเตือน: เปิด" : "เสียงเตือน: ปิด";
+
+    if (btnMain) btnMain.classList.toggle("active", soundAlertEnabled);
+    if (lblMain) lblMain.textContent = txt;
+    if (btnFs) btnFs.classList.toggle("active", soundAlertEnabled);
+    if (lblFs) lblFs.textContent = txt;
+  };
+  syncSoundToggleUI();
+
+  ["pointerdown", "keydown"].forEach(ev => {
+    document.addEventListener(ev, () => {
+      if (soundAlertEnabled) ensureAudioContextUnlocked();
+    }, { once: true, passive: true });
+  });
+
+  const handleToggleSound = () => {
+    soundAlertEnabled = !soundAlertEnabled;
+    safeSetLocal("GSHEET_SOUND_ALERT", String(soundAlertEnabled));
+    syncSoundToggleUI();
+    if (soundAlertEnabled) {
+      ensureAudioContextUnlocked();
+      playNotificationChime(false);
+      if ("Notification" in window && Notification.permission === "default") {
+        Notification.requestPermission().catch(() => {});
+      }
+      showToast("เปิดเสียงแจ้งเตือนเมื่อมีบรรทัดใหม่เข้า Google Sheet แล้ว");
+    } else {
+      showToast("ปิดเสียงแจ้งเตือนแล้ว");
+    }
+  };
+
+  const soundBtnMain = document.getElementById("soundToggleBtn");
+  if (soundBtnMain) soundBtnMain.addEventListener("click", handleToggleSound);
+  const soundBtnFs = document.getElementById("fsSoundToggleBtn");
+  if (soundBtnFs) soundBtnFs.addEventListener("click", handleToggleSound);
+  const fsTestSoundBtn = document.getElementById("fsTestSoundBtn");
+  if (fsTestSoundBtn) {
+    fsTestSoundBtn.addEventListener("click", () => {
+      const prevEnabled = soundAlertEnabled;
+      soundAlertEnabled = true;
+      ensureAudioContextUnlocked();
+      playNotificationChime(false);
+      soundAlertEnabled = prevEnabled;
+      showToast("ทดสอบเสียงแจ้งเตือนเรียบร้อย");
+    });
+  }
+
+  // โหมดขยายเฉพาะแถวการ์ดบน (Workload metrics + Active sheet coverage) เป็น Full Screen
+  const topRowSection = document.getElementById("topMetricsRowSection");
+  const toggleFsBtn = document.getElementById("toggleTopRowFullscreenBtn");
+  const toggleFsLabel = document.getElementById("toggleTopRowFsLabel");
+  const exitFsBtn = document.getElementById("exitTopRowFullscreenBtn");
+  let isTopRowFullscreen = false;
+
+  const syncFullscreenRowState = (active) => {
+    isTopRowFullscreen = active;
+    if (!topRowSection) return;
+    topRowSection.classList.toggle("is-row-fullscreen", active);
+    if (toggleFsLabel) {
+      toggleFsLabel.textContent = active ? "ย่อกลับ" : "Full Screen";
+    }
+    const toastContainer = document.getElementById("toastContainer");
+    if (toastContainer) {
+      const nativeFsEl = document.fullscreenElement || document.webkitFullscreenElement;
+      if (active && nativeFsEl === topRowSection) {
+        topRowSection.appendChild(toastContainer);
+      } else if (toastContainer.parentElement !== document.body) {
+        document.body.appendChild(toastContainer);
+      }
+    }
+  };
+
+  const enterTopRowFullscreen = async () => {
+    if (!topRowSection) return;
+    syncFullscreenRowState(true);
+    try {
+      if (topRowSection.requestFullscreen) {
+        await topRowSection.requestFullscreen();
+      } else if (topRowSection.webkitRequestFullscreen) {
+        topRowSection.webkitRequestFullscreen();
+      }
+    } catch (_) {}
+    syncFullscreenRowState(true);
+  };
+
+  const exitTopRowFullscreen = async () => {
+    syncFullscreenRowState(false);
+    try {
+      const nativeFsEl = document.fullscreenElement || document.webkitFullscreenElement;
+      if (nativeFsEl) {
+        if (document.exitFullscreen) {
+          await document.exitFullscreen();
+        } else if (document.webkitExitFullscreen) {
+          document.webkitExitFullscreen();
+        }
+      }
+    } catch (_) {}
+  };
+
+  if (toggleFsBtn) {
+    toggleFsBtn.addEventListener("click", () => {
+      if (isTopRowFullscreen) {
+        exitTopRowFullscreen();
+      } else {
+        enterTopRowFullscreen();
+      }
+    });
+  }
+  if (exitFsBtn) {
+    exitFsBtn.addEventListener("click", () => {
+      exitTopRowFullscreen();
+    });
+  }
+
+  ["fullscreenchange", "webkitfullscreenchange"].forEach(evName => {
+    document.addEventListener(evName, () => {
+      const nativeFsEl = document.fullscreenElement || document.webkitFullscreenElement;
+      if (!nativeFsEl && isTopRowFullscreen) {
+        syncFullscreenRowState(false);
+      } else if (nativeFsEl === topRowSection) {
+        syncFullscreenRowState(true);
+      }
+    });
+  });
+
+  // เลือกเปลี่ยนคอลัมน์หลักของการ์ดค่าเริ่มต้น
   document.getElementById("groupByColSelect").addEventListener("change", (e) => {
     selectedGroupCol = e.target.value;
     safeSetLocal("GSHEET_GROUP_COL", selectedGroupCol);
     const colInfo = getColumnValueCounts(selectedGroupCol, getScopedRows());
-    customCardConfigs = [0, 1, 2].map(i => ({
-      col: selectedGroupCol,
-      val: colInfo.orderedValues[i] || colInfo.orderedValues[0] || "(ว่าง)"
-    }));
+    const currentCount = Array.isArray(customCardConfigs) && customCardConfigs.length > 0 ? customCardConfigs.length : 3;
+    const prevUrgentSlots = Array.isArray(customCardConfigs)
+      ? customCardConfigs.map((c, idx) => (c && c.col === URGENT_CARD_COL ? idx : -1)).filter(idx => idx >= 0)
+      : [];
+    customCardConfigs = Array.from({ length: currentCount }, (_, i) => {
+      if (prevUrgentSlots.includes(i)) {
+        return { col: URGENT_CARD_COL, val: "URGENT" };
+      }
+      return {
+        col: selectedGroupCol,
+        val: colInfo.orderedValues[i] || colInfo.orderedValues[0] || "(ว่าง)"
+      };
+    });
     saveCustomCardConfigs(activeTabName || "default", customCardConfigs);
     activeCardFilter = null;
     currentPage = 1;
@@ -3533,50 +4036,201 @@ document.addEventListener("DOMContentLoaded", () => {
     renderTable();
   });
 
-  // Modal กำหนดคอลัมน์และค่าที่จะโชว์ในการ์ดทั้ง 3 ช่องแบบแยกอิสระ
-  const populateSingleSlotValueSelect = (valSelectId, colName, preferredVal = "") => {
-    const valSel = document.getElementById(valSelectId);
-    if (!valSel) return;
-    const { counts, orderedValues } = getColumnValueCounts(colName, getScopedRows());
-    const chosen = (preferredVal && orderedValues.includes(preferredVal)) ? preferredVal : (orderedValues[0] || "");
-    valSel.innerHTML = orderedValues.map(v =>
-      `<option value="${escapeHtml(v)}" ${v === chosen ? "selected" : ""}>${escapeHtml(v)} (${counts[v] || 0} rows)</option>`
-    ).join("");
+  // ปุ่ม + เพิ่มการ์ดด่วนบนหัวการ์ด Workload metrics to watch
+  const quickAddCardBtn = document.getElementById("quickAddCardBtn");
+  if (quickAddCardBtn) {
+    quickAddCardBtn.addEventListener("click", () => {
+      if (!isConnected || sheetHeaders.length === 0) return;
+      const scoped = getScopedRows();
+      const currentResolved = getResolvedCardConfigs(scoped).map(rc => ({ col: rc.col, val: rc.val }));
+
+      const hasUrgentCard = currentResolved.some(c => c.col === URGENT_CARD_COL);
+      let newSlot;
+      if (!hasUrgentCard) {
+        newSlot = { col: URGENT_CARD_COL, val: "URGENT" };
+      } else {
+        const colInfo = getColumnValueCounts(selectedGroupCol, scoped);
+        const usedVals = new Set(currentResolved.filter(c => c.col === selectedGroupCol).map(c => c.val));
+        const nextUnusedVal = colInfo.orderedValues.find(v => !usedVals.has(v)) || colInfo.orderedValues[0] || "(ว่าง)";
+        newSlot = { col: selectedGroupCol, val: nextUnusedVal };
+      }
+
+      currentResolved.push(newSlot);
+      customCardConfigs = currentResolved;
+      saveCustomCardConfigs(activeTabName || "default", customCardConfigs);
+      renderAnalytics();
+      showToast(newSlot.col === URGENT_CARD_COL ? "เพิ่มการ์ด 'งานด่วน (Urgent)' เรียบร้อยแล้ว" : `เพิ่มการ์ดใบที่ ${currentResolved.length + 1} เรียบร้อยแล้ว`);
+    });
+  }
+
+  // Modal กำหนดการ์ดแบบไม่จำกัดจำนวน + ตั้งค่าไฮไลต์แถวสีแดง "งานด่วน"
+  let tempModalSlots = [];
+  let tempModalUrgentRule = { col: "__AUTO__", val: "__AUTO__" };
+
+  const countUrgentWithTempRule = (scopedRows, rule) => {
+    const prevRule = urgentRuleConfig;
+    urgentRuleConfig = rule;
+    const cnt = scopedRows.filter(isUrgentRow).length;
+    urgentRuleConfig = prevRule;
+    return cnt;
   };
 
-  document.getElementById("customizeCardsBtn").addEventListener("click", () => {
-    if (!isConnected || sheetHeaders.length === 0) return;
-    const saved = loadCustomCardConfigs(activeTabName || "default");
-    const defaultInfo = getColumnValueCounts(selectedGroupCol, getScopedRows());
+  const populateUrgentRuleControls = () => {
+    const uColSel = document.getElementById("urgentColSelect");
+    const uValSel = document.getElementById("urgentValSelect");
+    const previewEl = document.getElementById("modalUrgentPreviewCount");
+    if (!uColSel || !uValSel) return;
 
-    const slotPairs = [
-      { colId: "cardSlot1ColSelect", valId: "cardSlot1Select", idx: 0 },
-      { colId: "cardSlot2ColSelect", valId: "cardSlot2Select", idx: 1 },
-      { colId: "cardSlot3ColSelect", valId: "cardSlot3Select", idx: 2 }
-    ];
+    const scoped = getScopedRows();
+    const chosenCol = (tempModalUrgentRule.col !== "__AUTO__" && sheetHeaders.includes(tempModalUrgentRule.col))
+      ? tempModalUrgentRule.col
+      : "__AUTO__";
+    tempModalUrgentRule.col = chosenCol;
 
-    slotPairs.forEach(({ colId, valId, idx }) => {
-      const colSel = document.getElementById(colId);
-      const s = saved[idx];
-      const initCol = (s && s.col && sheetHeaders.includes(s.col)) ? s.col : selectedGroupCol;
-      const initVal = (s && s.val) ? s.val : (defaultInfo.orderedValues[idx] || defaultInfo.orderedValues[0] || "");
-      colSel.innerHTML = sheetHeaders.map(h =>
-        `<option value="${escapeHtml(h)}" ${h === initCol ? "selected" : ""}>${escapeHtml(h)}</option>`
-      ).join("");
-      populateSingleSlotValueSelect(valId, initCol, initVal);
+    uColSel.innerHTML = `<option value="__AUTO__" ${chosenCol === "__AUTO__" ? "selected" : ""}>ตรวจจับอัตโนมัติทุกคอลัมน์ (Auto)</option>` +
+      sheetHeaders.map(h => `<option value="${escapeHtml(h)}" ${h === chosenCol ? "selected" : ""}>คอลัมน์: ${escapeHtml(h)}</option>`).join("");
+
+    if (chosenCol === "__AUTO__") {
+      tempModalUrgentRule.val = "__AUTO__";
+      uValSel.innerHTML = `<option value="__AUTO__" selected>อัตโนมัติ (ด่วน / งานด่วน / Urgent / ✓ / TRUE)</option>`;
+      uValSel.disabled = true;
+    } else {
+      uValSel.disabled = false;
+      const { counts, orderedValues } = getColumnValueCounts(chosenCol, scoped);
+      const chosenVal = (tempModalUrgentRule.val !== "__AUTO__" && orderedValues.includes(tempModalUrgentRule.val))
+        ? tempModalUrgentRule.val
+        : "__AUTO__";
+      tempModalUrgentRule.val = chosenVal;
+      uValSel.innerHTML = `<option value="__AUTO__" ${chosenVal === "__AUTO__" ? "selected" : ""}>ค่าที่ไม่ใช่ปกติ/ว่าง (ด่วน / ✓ / TRUE อัตโนมัติ)</option>` +
+        orderedValues.map(v => `<option value="${escapeHtml(v)}" ${v === chosenVal ? "selected" : ""}>เฉพาะค่า "${escapeHtml(v)}" (${counts[v] || 0} แถว)</option>`).join("");
+    }
+
+    if (previewEl) {
+      const matched = countUrgentWithTempRule(scoped, tempModalUrgentRule);
+      previewEl.textContent = `พบ ${matched.toLocaleString()} แถวด่วน`;
+    }
+  };
+
+  const renderModalDynamicSlots = () => {
+    const container = document.getElementById("dynamicCardSlotsContainer");
+    if (!container) return;
+    container.innerHTML = "";
+    const scoped = getScopedRows();
+    const tagCycle = ["tag-blue", "tag-mint", "tag-coral", "tag-sky"];
+
+    tempModalSlots.forEach((slot, idx) => {
+      const isUrgentSlot = slot.col === URGENT_CARD_COL;
+      const box = document.createElement("div");
+      box.className = "slot-config-box";
+
+      let valOptionsHtml = "";
+      if (isUrgentSlot) {
+        const uCnt = countUrgentWithTempRule(scoped, tempModalUrgentRule);
+        valOptionsHtml = `<option value="URGENT" selected>แถวงานด่วนสีแดงทั้งหมด (${uCnt.toLocaleString()} rows)</option>`;
+      } else {
+        const colName = sheetHeaders.includes(slot.col) ? slot.col : selectedGroupCol;
+        slot.col = colName;
+        const { counts, orderedValues } = getColumnValueCounts(colName, scoped);
+        const chosenVal = (slot.val && orderedValues.includes(slot.val)) ? slot.val : (orderedValues[0] || "(ว่าง)");
+        slot.val = chosenVal;
+        valOptionsHtml = orderedValues.map(v =>
+          `<option value="${escapeHtml(v)}" ${v === chosenVal ? "selected" : ""}>${escapeHtml(v)} (${counts[v] || 0} rows)</option>`
+        ).join("");
+      }
+
+      const tagCls = isUrgentSlot ? "tag-urgent" : tagCycle[idx % tagCycle.length];
+      box.innerHTML = `
+        <div class="slot-config-title u-justify-between">
+          <span class="status-tag ${tagCls}">การ์ดช่องที่ ${idx + 2}${isUrgentSlot ? " (งานด่วน)" : ""}</span>
+          <button type="button" class="slot-remove-btn" data-del-idx="${idx}">ลบการ์ดนี้</button>
+        </div>
+        <div class="form-grid u-mb-0">
+          <div class="form-group">
+            <label>คอลัมน์ (Column)</label>
+            <select class="clean-input modal-slot-col-sel">
+              <option value="${URGENT_CARD_COL}" ${isUrgentSlot ? "selected" : ""}>[ด่วน] งานด่วนทั้งหมด (Urgent Rows)</option>
+              ${sheetHeaders.map(h => `<option value="${escapeHtml(h)}" ${!isUrgentSlot && h === slot.col ? "selected" : ""}>${escapeHtml(h)}</option>`).join("")}
+            </select>
+          </div>
+          <div class="form-group">
+            <label>ค่าที่ต้องการนับ (Value)</label>
+            <select class="clean-input modal-slot-val-sel" ${isUrgentSlot ? "disabled" : ""}>
+              ${valOptionsHtml}
+            </select>
+          </div>
+        </div>
+      `;
+
+      box.querySelector(".slot-remove-btn").addEventListener("click", () => {
+        tempModalSlots.splice(idx, 1);
+        renderModalDynamicSlots();
+      });
+
+      box.querySelector(".modal-slot-col-sel").addEventListener("change", (e) => {
+        const nextCol = e.target.value;
+        if (nextCol === URGENT_CARD_COL) {
+          tempModalSlots[idx] = { col: URGENT_CARD_COL, val: "URGENT" };
+        } else {
+          const info = getColumnValueCounts(nextCol, scoped);
+          tempModalSlots[idx] = { col: nextCol, val: info.orderedValues[0] || "(ว่าง)" };
+        }
+        renderModalDynamicSlots();
+      });
+
+      box.querySelector(".modal-slot-val-sel").addEventListener("change", (e) => {
+        tempModalSlots[idx].val = e.target.value;
+      });
+
+      container.appendChild(box);
     });
+  };
 
-    document.getElementById("customizeCardsModal").classList.add("open");
+  document.getElementById("urgentColSelect").addEventListener("change", (e) => {
+    tempModalUrgentRule.col = e.target.value;
+    tempModalUrgentRule.val = "__AUTO__";
+    populateUrgentRuleControls();
+    renderModalDynamicSlots();
   });
 
-  [
-    { colId: "cardSlot1ColSelect", valId: "cardSlot1Select" },
-    { colId: "cardSlot2ColSelect", valId: "cardSlot2Select" },
-    { colId: "cardSlot3ColSelect", valId: "cardSlot3Select" }
-  ].forEach(({ colId, valId }) => {
-    document.getElementById(colId).addEventListener("change", (e) => {
-      populateSingleSlotValueSelect(valId, e.target.value, "");
-    });
+  document.getElementById("urgentValSelect").addEventListener("change", (e) => {
+    tempModalUrgentRule.val = e.target.value;
+    const previewEl = document.getElementById("modalUrgentPreviewCount");
+    if (previewEl) {
+      const matched = countUrgentWithTempRule(getScopedRows(), tempModalUrgentRule);
+      previewEl.textContent = `พบ ${matched.toLocaleString()} แถวด่วน`;
+    }
+    renderModalDynamicSlots();
+  });
+
+  document.getElementById("modalAddCardSlotBtn").addEventListener("click", () => {
+    const scoped = getScopedRows();
+    const colInfo = getColumnValueCounts(selectedGroupCol, scoped);
+    const usedVals = new Set(tempModalSlots.filter(s => s.col === selectedGroupCol).map(s => s.val));
+    const nextVal = colInfo.orderedValues.find(v => !usedVals.has(v)) || colInfo.orderedValues[0] || "(ว่าง)";
+    tempModalSlots.push({ col: selectedGroupCol, val: nextVal });
+    renderModalDynamicSlots();
+    const scrollBox = document.getElementById("dynamicCardSlotsContainer");
+    if (scrollBox) scrollBox.scrollTop = scrollBox.scrollHeight;
+  });
+
+  document.getElementById("modalAddUrgentCardBtn").addEventListener("click", () => {
+    tempModalSlots.push({ col: URGENT_CARD_COL, val: "URGENT" });
+    renderModalDynamicSlots();
+    const scrollBox = document.getElementById("dynamicCardSlotsContainer");
+    if (scrollBox) scrollBox.scrollTop = scrollBox.scrollHeight;
+  });
+
+  document.getElementById("customizeCardsBtn").addEventListener("click", async () => {
+    if (!isConnected || sheetHeaders.length === 0) return;
+    const nativeFsEl = document.fullscreenElement || document.webkitFullscreenElement;
+    if (nativeFsEl === topRowSection) {
+      await exitTopRowFullscreen();
+    }
+    tempModalUrgentRule = { ...loadUrgentRuleConfig(activeTabName || "default") };
+    tempModalSlots = getResolvedCardConfigs(getScopedRows()).map(rc => ({ col: rc.col, val: rc.val }));
+    populateUrgentRuleControls();
+    renderModalDynamicSlots();
+    document.getElementById("customizeCardsModal").classList.add("open");
   });
 
   document.getElementById("closeCustomizeModalBtn").addEventListener("click", () => {
@@ -3588,28 +4242,28 @@ document.addEventListener("DOMContentLoaded", () => {
 
   document.getElementById("resetCustomCardsBtn").addEventListener("click", () => {
     safeRemoveLocal(`GSHEET_CARD_CONFIGS_V2_${activeTabName || "default"}`);
-    customCardConfigs = [];
+    safeRemoveLocal(`GSHEET_URGENT_RULE_${activeTabName || "default"}`);
+    customCardConfigs = null;
+    urgentRuleConfig = { col: "__AUTO__", val: "__AUTO__" };
     activeCardFilter = null;
     document.getElementById("customizeCardsModal").classList.remove("open");
     renderAnalytics();
     renderTable();
-    showToast("รีเซ็ตการ์ดสรุปยอดเป็นค่าเริ่มต้นแล้ว");
+    showToast("รีเซ็ตการ์ดสรุปยอดและกฎงานด่วนเป็นค่าเริ่มต้นแล้ว");
   });
 
   document.getElementById("customizeCardsForm").addEventListener("submit", (e) => {
     e.preventDefault();
-    customCardConfigs = [
-      { col: document.getElementById("cardSlot1ColSelect").value, val: document.getElementById("cardSlot1Select").value },
-      { col: document.getElementById("cardSlot2ColSelect").value, val: document.getElementById("cardSlot2Select").value },
-      { col: document.getElementById("cardSlot3ColSelect").value, val: document.getElementById("cardSlot3Select").value }
-    ];
+    urgentRuleConfig = { ...tempModalUrgentRule };
+    saveUrgentRuleConfig(activeTabName || "default", urgentRuleConfig);
+    customCardConfigs = tempModalSlots.map(s => ({ col: s.col, val: s.val }));
     saveCustomCardConfigs(activeTabName || "default", customCardConfigs);
     activeCardFilter = null;
     currentPage = 1;
     document.getElementById("customizeCardsModal").classList.remove("open");
     renderAnalytics();
     renderTable();
-    showToast("บันทึกการตั้งค่าคอลัมน์และค่าของทั้ง 3 การ์ดเรียบร้อยแล้ว");
+    showToast(`บันทึกการตั้งค่าการ์ด (${customCardConfigs.length + 1} ใบ) และแถวงานด่วนเรียบร้อยแล้ว`);
   });
 
   // Modal เลือกคอลัมน์ที่ต้องการแสดงในตาราง
@@ -3896,7 +4550,12 @@ document.addEventListener("DOMContentLoaded", () => {
   });
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
-      document.querySelectorAll(".modal-backdrop.open").forEach(m => m.classList.remove("open"));
+      const openModals = document.querySelectorAll(".modal-backdrop.open");
+      if (openModals.length > 0) {
+        openModals.forEach(m => m.classList.remove("open"));
+      } else if (isTopRowFullscreen) {
+        exitTopRowFullscreen();
+      }
     }
   });
 
@@ -3960,12 +4619,25 @@ document.addEventListener("DOMContentLoaded", () => {
     renderTable();
   });
 
+  const urgentOnlyFilterBtn = document.getElementById("urgentOnlyFilterBtn");
+  if (urgentOnlyFilterBtn) {
+    urgentOnlyFilterBtn.addEventListener("click", () => {
+      const isCurrentlyUrgent = Boolean(activeCardFilter && activeCardFilter.col === URGENT_CARD_COL);
+      activeCardFilter = isCurrentlyUrgent ? null : { col: URGENT_CARD_COL, val: "URGENT" };
+      currentPage = 1;
+      renderAnalytics();
+      renderTable();
+    });
+  }
+
   document.getElementById("dynamicColFilterSelect").addEventListener("change", (e) => {
     const chosenVal = e.target.value;
     if (chosenVal === "ALL") {
       activeCardFilter = null;
     } else {
-      const targetCol = (activeCardFilter && activeCardFilter.col) ? activeCardFilter.col : selectedGroupCol;
+      const targetCol = (activeCardFilter && activeCardFilter.col && activeCardFilter.col !== URGENT_CARD_COL)
+        ? activeCardFilter.col
+        : selectedGroupCol;
       activeCardFilter = { col: targetCol, val: chosenVal };
     }
     currentPage = 1;
@@ -4086,6 +4758,8 @@ document.addEventListener("DOMContentLoaded", () => {
       sumSecondaryCol = "";
       sumDateCol = "";
       currentPage = 1;
+      Object.keys(rowAlertBaselineByTab).forEach(k => delete rowAlertBaselineByTab[k]);
+      newlyArrivedRowIndices.clear();
       if (!isDirectoryExpanded) {
         isDirectoryExpanded = true;
         safeSetLocal("CALIB_DIR_EXPANDED", "true");
