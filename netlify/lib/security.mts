@@ -7,6 +7,8 @@ export interface SecurityConfig {
   passHash: string;
   adminSalt: string;
   adminHash: string;
+  seedPassDigest?: string;
+  seedAdminDigest?: string;
   totpEnabled: boolean;
   totpSecret: string;
   sourceUrl: string;
@@ -221,15 +223,48 @@ export function buildSetCookie(req: Request, name: string, value: string, maxAge
   return attrs.join("; ");
 }
 
+function computeSeedDigest(role: string, secret: string): string {
+  return createHmac("sha256", "tmc-seed-digest-v1").update(`${role}:${secret}`).digest("hex");
+}
+
 export async function getOrCreateSecurityConfig(): Promise<SecurityConfig> {
+  const initPass = Netlify.env.get("TMC_INITIAL_PASSWORD") || "TMC2026!";
+  const initPin = Netlify.env.get("TMC_INITIAL_ADMIN_PIN") || "TMC2026!";
+  const currentPassDigest = computeSeedDigest("pass", initPass);
+  const currentAdminDigest = computeSeedDigest("admin", initPin);
+
   const store = getStore({ name: STORE_NAME, consistency: "strong" });
   const existing = await store.get(CONFIG_KEY, { type: "json", consistency: "strong" }) as SecurityConfig | null;
   if (existing && existing.passHash && existing.adminHash) {
+    let updated = false;
+
+    // Automatically apply updated code/env password seed to existing Blob config without losing Sheet URL or 2FA
+    if (existing.seedPassDigest !== currentPassDigest) {
+      if (existing.seedPassDigest || initPass !== "1234") {
+        existing.passSalt = randomBytes(16).toString("hex");
+        existing.passHash = hashSecretPbkdf2(initPass, existing.passSalt);
+        existing.signingSecret = randomBytes(32).toString("hex");
+      }
+      existing.seedPassDigest = currentPassDigest;
+      updated = true;
+    }
+
+    if (existing.seedAdminDigest !== currentAdminDigest) {
+      if (existing.seedAdminDigest || initPin !== "1234") {
+        existing.adminSalt = randomBytes(16).toString("hex");
+        existing.adminHash = hashSecretPbkdf2(initPin, existing.adminSalt);
+      }
+      existing.seedAdminDigest = currentAdminDigest;
+      updated = true;
+    }
+
+    if (updated) {
+      existing.updatedAt = new Date().toISOString();
+      await store.setJSON(CONFIG_KEY, existing);
+    }
     return existing;
   }
 
-  const initPass = Netlify.env.get("TMC_INITIAL_PASSWORD") || "1234";
-  const initPin = Netlify.env.get("TMC_INITIAL_ADMIN_PIN") || "1234";
   const passSalt = randomBytes(16).toString("hex");
   const adminSalt = randomBytes(16).toString("hex");
 
@@ -239,6 +274,8 @@ export async function getOrCreateSecurityConfig(): Promise<SecurityConfig> {
     passHash: hashSecretPbkdf2(initPass, passSalt),
     adminSalt,
     adminHash: hashSecretPbkdf2(initPin, adminSalt),
+    seedPassDigest: currentPassDigest,
+    seedAdminDigest: currentAdminDigest,
     totpEnabled: false,
     totpSecret: "",
     sourceUrl: Netlify.env.get("TMC_GSHEET_SOURCE_URL") || "",
