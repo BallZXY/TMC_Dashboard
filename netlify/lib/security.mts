@@ -1,5 +1,6 @@
 import { createHmac, pbkdf2Sync, randomBytes, timingSafeEqual } from "node:crypto";
 import { getStore } from "@netlify/blobs";
+import type {} from "@netlify/functions";
 
 export interface SecurityConfig {
   signingSecret: string;

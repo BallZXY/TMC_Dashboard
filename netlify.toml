@@ -20,6 +20,12 @@
   force = true
 
 [[redirects]]
+  from = "/tsconfig.json"
+  to = "/404"
+  status = 404
+  force = true
+
+[[redirects]]
   from = "/package-lock.json"
   to = "/404"
   status = 404
