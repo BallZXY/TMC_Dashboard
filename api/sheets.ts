@@ -87,7 +87,7 @@ export async function GET(req: Request): Promise<Response> {
           502
         );
       }
-      return jsonSecurityResponse({ ...json, mode: "apps_script" });
+      return jsonSecurityResponse({ ...json, mode: "apps_script", sharedViewConfig: cfg.sharedViewConfig || null });
     }
 
     if (target.mode === "public_csv") {
@@ -106,7 +106,7 @@ export async function GET(req: Request): Promise<Response> {
           400
         );
       }
-      return jsonSecurityResponse({ status: "success", mode: "public_csv", csvRaw });
+      return jsonSecurityResponse({ status: "success", mode: "public_csv", csvRaw, sharedViewConfig: cfg.sharedViewConfig || null });
     }
 
     // public_gviz
@@ -138,7 +138,7 @@ export async function GET(req: Request): Promise<Response> {
       );
     }
 
-    return jsonSecurityResponse({ status: "success", mode: "public_gviz", gvizRaw });
+    return jsonSecurityResponse({ status: "success", mode: "public_gviz", gvizRaw, sharedViewConfig: cfg.sharedViewConfig || null });
   } catch (err) {
     console.error("Sheets GET proxy error:", err);
     return jsonSecurityResponse({ status: "error", message: "Internal server error" }, 500);
@@ -162,7 +162,60 @@ export async function POST(req: Request): Promise<Response> {
 
     const action = String(body.action || "");
 
+    if (action === "saveViewConfig") {
+      if (!session.admin) {
+        return jsonSecurityResponse(
+          { status: "error", message: "เฉพาะโหมด Admin เท่านั้นที่บันทึกการตั้งค่าหน้าเว็บส่วนกลางได้" },
+          403
+        );
+      }
+      const rawCfg = (body.viewConfig && typeof body.viewConfig === "object")
+        ? (body.viewConfig as Record<string, unknown>)
+        : {};
+      const cleanCards = Array.isArray(rawCfg.customCardConfigs)
+        ? rawCfg.customCardConfigs.slice(0, 20).map((item) => {
+            const obj = (item && typeof item === "object") ? (item as Record<string, unknown>) : {};
+            return {
+              col: String(obj.col ?? "").slice(0, 120),
+              val: String(obj.val ?? "").slice(0, 200)
+            };
+          })
+        : null;
+      const rawUrgent = (rawCfg.urgentRuleConfig && typeof rawCfg.urgentRuleConfig === "object")
+        ? (rawCfg.urgentRuleConfig as Record<string, unknown>)
+        : {};
+      const cleanCols = Array.isArray(rawCfg.visibleTableHeaders)
+        ? rawCfg.visibleTableHeaders.map((c) => String(c ?? "").slice(0, 120)).filter(Boolean).slice(0, 100)
+        : [];
+      const nextShared = {
+        activeTab: String(rawCfg.activeTab ?? cfg.tabName ?? "").slice(0, 120),
+        selectedGroupCol: String(rawCfg.selectedGroupCol ?? "").slice(0, 120),
+        customCardConfigs: cleanCards,
+        urgentRuleConfig: {
+          col: String(rawUrgent.col ?? "__AUTO__").slice(0, 120),
+          val: String(rawUrgent.val ?? "__AUTO__").slice(0, 200)
+        },
+        visibleTableHeaders: cleanCols,
+        rowCutoffLimit: Math.max(0, Math.min(1000000, Number(rawCfg.rowCutoffLimit) || 0)),
+        rowCutoffBaselineFilled: Math.max(0, Math.min(1000000, Number(rawCfg.rowCutoffBaselineFilled) || 0)),
+        hideTemplateBlanks: rawCfg.hideTemplateBlanks !== false,
+        updatedAt: new Date().toISOString()
+      };
+      if (nextShared.activeTab) {
+        cfg.tabName = nextShared.activeTab;
+      }
+      cfg.sharedViewConfig = nextShared;
+      await saveSecurityConfig(cfg);
+      return jsonSecurityResponse({ status: "ok", sharedViewConfig: cfg.sharedViewConfig });
+    }
+
     if (action === "saveConnection") {
+      if (!session.admin) {
+        return jsonSecurityResponse(
+          { status: "error", message: "เฉพาะโหมด Admin เท่านั้นที่ตั้งค่าหรือเปลี่ยนการเชื่อมต่อ Google Sheet ได้" },
+          403
+        );
+      }
       const rawUrl = String(body.sourceUrl || "").trim();
       const tabName = String(body.tabName || "").trim().slice(0, 120);
       const apiTokenInput = typeof body.apiToken === "string" ? body.apiToken.trim() : "";
@@ -207,6 +260,12 @@ export async function POST(req: Request): Promise<Response> {
     }
 
     if (action === "disconnectConnection") {
+      if (!session.admin) {
+        return jsonSecurityResponse(
+          { status: "error", message: "เฉพาะโหมด Admin เท่านั้นที่ยกเลิกการเชื่อมต่อ Google Sheet ได้" },
+          403
+        );
+      }
       cfg.sourceUrl = "";
       cfg.tabName = "";
       await saveSecurityConfig(cfg);

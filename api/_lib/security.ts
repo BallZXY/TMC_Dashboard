@@ -1,6 +1,18 @@
 import { createHmac, pbkdf2Sync, randomBytes, timingSafeEqual } from "node:crypto";
 import { get, put } from "@vercel/blob";
 
+export interface SharedViewConfig {
+  activeTab?: string;
+  selectedGroupCol?: string;
+  customCardConfigs?: Array<{ col: string; val: string }> | null;
+  urgentRuleConfig?: { col: string; val: string };
+  visibleTableHeaders?: string[];
+  rowCutoffLimit?: number;
+  rowCutoffBaselineFilled?: number;
+  hideTemplateBlanks?: boolean;
+  updatedAt?: string;
+}
+
 export interface SecurityConfig {
   signingSecret: string;
   passSalt: string;
@@ -14,6 +26,7 @@ export interface SecurityConfig {
   sourceUrl: string;
   tabName: string;
   appsScriptToken: string;
+  sharedViewConfig?: SharedViewConfig;
   updatedAt: string;
 }
 
@@ -338,6 +351,17 @@ export async function getOrCreateSecurityConfig(): Promise<SecurityConfig> {
     sourceUrl: process.env.TMC_GSHEET_SOURCE_URL || "",
     tabName: "",
     appsScriptToken: process.env.TMC_GSHEET_API_TOKEN || "",
+    sharedViewConfig: {
+      activeTab: "",
+      selectedGroupCol: "",
+      customCardConfigs: null,
+      urgentRuleConfig: { col: "__AUTO__", val: "__AUTO__" },
+      visibleTableHeaders: [],
+      rowCutoffLimit: 0,
+      rowCutoffBaselineFilled: 0,
+      hideTemplateBlanks: true,
+      updatedAt: ""
+    },
     updatedAt: new Date().toISOString()
   };
 

@@ -2847,12 +2847,21 @@ body:not(.is-admin) .admin-only-col {
 }
 
 
-#adminToggleBtn,
 #openAddJobBtn,
 #overviewAddBtn,
 .admin-only,
 .admin-only-col {
   display: none !important;
+}
+
+body.is-admin #openAddJobBtn,
+body.is-admin #overviewAddBtn,
+body.is-admin .admin-only {
+  display: inline-flex !important;
+}
+
+body:not(.is-admin) .admin-only-view-controls {
+  opacity: 0.75;
 }
 
 /* v37 Polish: Password Eye Toggle, Active Filter Chip, Sticky Table Header & Active Sort */

@@ -3049,6 +3049,102 @@ function updateTabSelectorUI() {
 }
 
 // ดึงข้อมูลจาก Google Sheet (ผ่าน Netlify Server Proxy เมื่อออนไลน์ หรือ Direct Fallback)
+let lastSharedUpdatedAt = "";
+
+function getCurrentViewConfigSnapshot() {
+  return {
+    activeTab: activeTabName || configuredTabName || "",
+    selectedGroupCol: selectedGroupCol || "",
+    customCardConfigs: Array.isArray(customCardConfigs) ? customCardConfigs : null,
+    urgentRuleConfig: { ...urgentRuleConfig },
+    visibleTableHeaders: Array.isArray(visibleTableHeaders) ? [...visibleTableHeaders] : [],
+    rowCutoffLimit: Number(rowCutoffLimit) || 0,
+    rowCutoffBaselineFilled: Number(rowCutoffBaselineFilled) || 0,
+    hideTemplateBlanks: Boolean(hideTemplateBlanks),
+    updatedAt: lastSharedUpdatedAt || new Date().toISOString()
+  };
+}
+
+async function persistSharedViewConfigToServer() {
+  if (!serverAuthAvailable || !isAdminMode) return;
+  const snap = getCurrentViewConfigSnapshot();
+  lastSharedUpdatedAt = snap.updatedAt;
+  try {
+    const { ok, data } = await callServerJson("/api/sheets", "POST", {
+      action: "saveViewConfig",
+      viewConfig: snap
+    });
+    if (ok && data && data.sharedViewConfig && data.sharedViewConfig.updatedAt) {
+      lastSharedUpdatedAt = String(data.sharedViewConfig.updatedAt);
+    }
+  } catch (_) {}
+}
+
+function applySharedViewConfigFromServer(svc, triggerRefetchIfTabChanged = false) {
+  if (!svc || typeof svc !== "object") return false;
+  const incomingTs = String(svc.updatedAt || "");
+  if (incomingTs && incomingTs === lastSharedUpdatedAt) {
+    return false;
+  }
+  if (incomingTs) {
+    lastSharedUpdatedAt = incomingTs;
+  }
+
+  let tabChanged = false;
+  if (typeof svc.activeTab === "string" && svc.activeTab && svc.activeTab !== activeTabName) {
+    activeTabName = svc.activeTab;
+    configuredTabName = svc.activeTab;
+    safeSetLocal("GSHEET_TAB_NAME", activeTabName);
+    safeSetLocal("GSHEET_CONFIGURED_TAB", configuredTabName);
+    tabChanged = true;
+  }
+  if (typeof svc.selectedGroupCol === "string" && svc.selectedGroupCol) {
+    selectedGroupCol = svc.selectedGroupCol;
+    safeSetLocal("GSHEET_GROUP_COL", selectedGroupCol);
+  }
+  if (Array.isArray(svc.customCardConfigs)) {
+    customCardConfigs = svc.customCardConfigs;
+    saveCustomCardConfigs(activeTabName || "default", customCardConfigs);
+  } else if (svc.customCardConfigs === null) {
+    customCardConfigs = null;
+  }
+  if (svc.urgentRuleConfig && typeof svc.urgentRuleConfig === "object") {
+    urgentRuleConfig = {
+      col: String(svc.urgentRuleConfig.col || "__AUTO__"),
+      val: String(svc.urgentRuleConfig.val || "__AUTO__")
+    };
+    saveUrgentRuleConfig(activeTabName || "default", urgentRuleConfig);
+  }
+  if (Array.isArray(svc.visibleTableHeaders) && svc.visibleTableHeaders.length > 0) {
+    const validCols = sheetHeaders.length > 0
+      ? svc.visibleTableHeaders.filter(h => sheetHeaders.includes(h))
+      : svc.visibleTableHeaders;
+    if (validCols.length > 0) {
+      visibleTableHeaders = validCols;
+      saveVisibleHeaders(activeTabName || "default", visibleTableHeaders);
+    }
+  }
+  if (typeof svc.rowCutoffLimit === "number") {
+    rowCutoffLimit = Math.max(0, svc.rowCutoffLimit);
+    if (rowCutoffLimit > 0) safeSetLocal("GSHEET_ROW_CUTOFF", String(rowCutoffLimit));
+    else safeRemoveLocal("GSHEET_ROW_CUTOFF");
+  }
+  if (typeof svc.rowCutoffBaselineFilled === "number") {
+    rowCutoffBaselineFilled = Math.max(0, svc.rowCutoffBaselineFilled);
+    safeSetLocal("GSHEET_ROW_CUTOFF_BASELINE_FILLED", String(rowCutoffBaselineFilled));
+  }
+  if (typeof svc.hideTemplateBlanks === "boolean") {
+    hideTemplateBlanks = svc.hideTemplateBlanks;
+    safeSetLocal("GSHEET_HIDE_TEMPLATE_BLANKS", String(hideTemplateBlanks));
+  }
+
+  if (tabChanged && triggerRefetchIfTabChanged) {
+    fetchFromSheet(true);
+    return true;
+  }
+  return true;
+}
+
 function normalizeAppsScriptPayload(json) {
   const headers = Array.isArray(json.headers) ? json.headers : [];
   if (Array.isArray(json.data)) {
@@ -3138,6 +3234,11 @@ async function fetchFromSheetInner(force = false) {
         rowsData = normalized.rows;
         availableTabs = Array.isArray(json.availableSheets) ? json.availableSheets : [];
         if (json.sheetName) activeTabName = json.sheetName;
+      }
+
+      if (json && json.sharedViewConfig && !isAdminMode) {
+        const tabSwitched = applySharedViewConfigFromServer(json.sharedViewConfig, true);
+        if (tabSwitched) return;
       }
     } else if (target.mode === "apps_script") {
       connectionMode = "apps_script";
@@ -3470,6 +3571,9 @@ document.addEventListener("DOMContentLoaded", () => {
         activeTabName = authData.savedTabName;
       }
     }
+    if (authData && authData.sharedViewConfig) {
+      applySharedViewConfigFromServer(authData.sharedViewConfig, false);
+    }
 
     // One-time automatic migration of browser-saved sheet URL into encrypted server storage
     if (!serverHasSheet && connectionSource) {
@@ -3513,6 +3617,9 @@ document.addEventListener("DOMContentLoaded", () => {
         serverSheetMode = probe.data.sheetMode || "none";
         serverMaskedSource = probe.data.maskedSource || "";
         serverHasApiToken = Boolean(probe.data.hasApiToken);
+        if (probe.data.sharedViewConfig) {
+          applySharedViewConfigFromServer(probe.data.sharedViewConfig, false);
+        }
 
         sync2faStatusUI();
         applyRoleUI();

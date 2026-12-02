@@ -58,7 +58,8 @@ export async function GET(req: Request): Promise<Response> {
       sheetMode: hasServerSheet ? target.mode : "none",
       maskedSource: authenticated && hasServerSheet ? maskSheetUrl(cfg.sourceUrl) : "",
       savedTabName: authenticated ? cfg.tabName : "",
-      hasApiToken: authenticated ? Boolean(cfg.appsScriptToken || process.env.TMC_GSHEET_API_TOKEN) : false
+      hasApiToken: authenticated ? Boolean(cfg.appsScriptToken || process.env.TMC_GSHEET_API_TOKEN) : false,
+      sharedViewConfig: authenticated ? (cfg.sharedViewConfig || null) : null
     });
   } catch (err) {
     console.error("Auth GET error:", err);
@@ -190,7 +191,8 @@ export async function POST(req: Request): Promise<Response> {
           sheetMode: hasServerSheet ? sheetTarget.mode : "none",
           maskedSource: hasServerSheet ? maskSheetUrl(cfg.sourceUrl) : "",
           savedTabName: cfg.tabName,
-          hasApiToken: Boolean(cfg.appsScriptToken || process.env.TMC_GSHEET_API_TOKEN)
+          hasApiToken: Boolean(cfg.appsScriptToken || process.env.TMC_GSHEET_API_TOKEN),
+          sharedViewConfig: cfg.sharedViewConfig || null
         },
         200,
         [sessionCookie, clearStep1]
