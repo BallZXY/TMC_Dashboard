@@ -24,7 +24,7 @@
     .catch(function () {});
 })();
 
-// Safe Storage Wrappers (prevents SecurityError in restricted file:// or private mode contexts)
+
 const _memStore = {};
 function safeGetLocal(key) {
   try { return window["localStorage"].getItem(key); } catch (_) { return _memStore["L_" + key] ?? null; }
@@ -45,7 +45,7 @@ function safeRemoveSession(key) {
   try { window["sessionStorage"].removeItem(key); } catch (_) { delete _memStore["S_" + key]; }
 }
 
-// 2-Step Login Gate Engine (Server-Enforced HttpOnly Session on Netlify + Offline Fallback)
+
 const GATE_SESSION_KEY = "TMC_GATE_AUTHENTICATED_V1";
 const GATE_PASS_HASH_KEY = "TMC_GATE_PASS_SHA256_V1";
 const GATE_TOTP_SECRET_KEY = "TMC_GATE_TOTP_SECRET_V1";
@@ -162,7 +162,7 @@ function pureJsSha256Hex(asciiStr) {
       result += ((b < 16) ? 0 : "") + b.toString(16);
     }
   }
-  // Reset cached state for subsequent calls
+
   pureJsSha256Hex.h = null;
   return result;
 }
@@ -320,9 +320,9 @@ function getOrInitTotpSecret() {
   return secret;
 }
 
-// Salted PBKDF2-HMAC-SHA256 password hashing (stronger client-side storage than unsalted hash)
+
 const GATE_PASS_SALT_KEY = "TMC_GATE_PASS_SALT_V1";
-const IDLE_TIMEOUT_MS = 15 * 60 * 1000; // 15 minutes auto-lock when idle
+const IDLE_TIMEOUT_MS = 15 * 60 * 1000;
 let lastActivityTime = Date.now();
 
 function getOrCreatePassSalt() {
@@ -355,7 +355,7 @@ async function hashPasswordWithSalt(passwordText) {
       return "pbkdf2$" + Array.from(new Uint8Array(bits)).map(b => b.toString(16).padStart(2, "0")).join("");
     }
   } catch (_) {}
-  // Fallback multi-round SHA-256 with salt when crypto.subtle is unavailable
+
   let cur = await sha256Hex(salt + ":" + str);
   for (let r = 0; r < 250; r++) {
     cur = await sha256Hex(cur + ":" + salt);
@@ -373,11 +373,12 @@ async function ensureDefaultGatePasswordHash() {
 }
 
 function buildOtpAuthUri(secret) {
-  // Compact standard RFC 6238 URI -> produces crisp Version 4 (33x33) QR code with large modules for instant camera scan
-  return `otpauth://totp/TMC:Admin?secret=${encodeURIComponent(secret)}&issuer=TMC`;
+
+  return `otpauth://totp/TMC:Admin?secret=${encodeURIComponent(secret)
+}&issuer=TMC`;
 }
 
-// Standard ISO/IEC 18004 QR Code Generator (Kazuhiko Arase MIT implementation — auto version & optimal mask)
+
 const StandardQR = (function() {
   const PAD0 = 0xEC, PAD1 = 0x11;
   const MODE_8BIT_BYTE = 1 << 2;
@@ -842,7 +843,7 @@ function drawTotpQrMatrix(canvasEl, uriText) {
   const ctx = canvasEl.getContext("2d");
   const matrix = StandardQR.createMatrix(uriText);
   const count = matrix.length;
-  const quietZone = 4; // Standard 4-module white border required by iPhone & Authenticator scanners
+  const quietZone = 4;
   const totalCells = count + quietZone * 2;
   const scale = Math.max(4, Math.floor(220 / totalCells));
   const pixelSize = totalCells * scale;
@@ -933,7 +934,7 @@ function showLoginStep(stepNumber) {
         setTimeout(() => otpInp.focus(), 60);
       }
     } else {
-      // First-time enrollment right after Step 1 password succeeds
+
       step2VerifyForm.style.display = "none";
       step2EnrollForm.style.display = "flex";
       if (subheading) subheading.textContent = "ขั้นตอนที่ 2: ผูกแอป Passwords บน iPhone / Authenticator";
@@ -965,13 +966,14 @@ function setLoginGateVisible(visible) {
   }
 }
 
-// Universal Dynamic Google Sheets Dashboard Engine (รองรับทุก Sheet, ทุก Tab, ทุกจำนวนคอลัมน์และแถวอัตโนมัติ)
+
 let sheetHeaders = [];
 let visibleTableHeaders = [];
 
 function loadVisibleHeaders(sheetKey, allHeaders) {
   try {
-    const raw = safeGetLocal(`GSHEET_VISIBLE_COLS_${sheetKey}`);
+    const raw = safeGetLocal(`GSHEET_VISIBLE_COLS_${sheetKey
+}`);
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed)) {
@@ -985,7 +987,8 @@ function loadVisibleHeaders(sheetKey, allHeaders) {
 
 function saveVisibleHeaders(sheetKey, selectedCols) {
   try {
-    safeSetLocal(`GSHEET_VISIBLE_COLS_${sheetKey}`, JSON.stringify(selectedCols));
+    safeSetLocal(`GSHEET_VISIBLE_COLS_${sheetKey
+}`, JSON.stringify(selectedCols));
   } catch (_) {}
 }
 let rowsData = [];
@@ -993,7 +996,7 @@ let availableTabs = [];
 let configuredTabName = safeGetLocal("GSHEET_CONFIGURED_TAB") || "";
 let activeTabName = safeGetLocal("GSHEET_TAB_NAME") || configuredTabName || "";
 let connectionSource = safeGetLocal("GSHEET_SOURCE_INPUT") || "";
-let connectionMode = "none"; // "apps_script" | "public_gviz" | "public_csv" | "none"
+let connectionMode = "none";
 let isConnected = false;
 let isSavingToSheet = false;
 
@@ -1002,8 +1005,8 @@ function hasConfiguredSheetSource() {
 }
 
 let selectedGroupCol = safeGetLocal("GSHEET_GROUP_COL") || "";
-let activeCardFilter = null; // { col: string, val: string } when a specific KPI card is clicked
-let customCardConfigs = null; // null = use default 3 cards; Array = user-configured list of any length
+let activeCardFilter = null;
+let customCardConfigs = null;
 const URGENT_CARD_COL = "__URGENT__";
 
 let soundAlertEnabled = safeGetLocal("GSHEET_SOUND_ALERT") !== "false";
@@ -1015,7 +1018,8 @@ let urgentRuleConfig = { col: "__AUTO__", val: "__AUTO__" };
 
 function loadUrgentRuleConfig(sheetKey) {
   try {
-    const raw = safeGetLocal(`GSHEET_URGENT_RULE_${sheetKey}`);
+    const raw = safeGetLocal(`GSHEET_URGENT_RULE_${sheetKey
+}`);
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed && typeof parsed === "object") {
@@ -1031,7 +1035,8 @@ function loadUrgentRuleConfig(sheetKey) {
 
 function saveUrgentRuleConfig(sheetKey, cfg) {
   try {
-    safeSetLocal(`GSHEET_URGENT_RULE_${sheetKey}`, JSON.stringify(cfg));
+    safeSetLocal(`GSHEET_URGENT_RULE_${sheetKey
+}`, JSON.stringify(cfg));
   } catch (_) {}
 }
 
@@ -1147,7 +1152,7 @@ function playNotificationChime(isUrgent = false) {
     };
 
     if (isUrgent) {
-      // เสียงแจ้งเตือนงานด่วน (Urgent Double Alert Chime)
+
       const pattern = [
         [659.25, 0.00, 0.16],
         [987.77, 0.14, 0.16],
@@ -1158,7 +1163,7 @@ function playNotificationChime(isUrgent = false) {
       ];
       pattern.forEach(([f, t, d]) => scheduleTone(f, t, d, 0.24, "sawtooth"));
     } else {
-      // เสียงแจ้งเตือนมีบรรทัดใหม่เข้า Sheet (Crystal Ascending Chime)
+
       const pattern = [
         [587.33, 0.00, 0.18],
         [880.00, 0.13, 0.18],
@@ -1178,16 +1183,22 @@ function showNewRowNotificationBanner(newRows, hasUrgent) {
   const latest = newRows[newRows.length - 1];
   const c1 = sheetHeaders[0] ? String(latest[sheetHeaders[0]] || "").trim() : "";
   const c2 = sheetHeaders[1] ? String(latest[sheetHeaders[1]] || "").trim() : "";
-  const summaryLabel = [c1, c2].filter(Boolean).join(" • ") || `Row #${latest._rowIndex || "-"}`;
+  const summaryLabel = [c1, c2].filter(Boolean).join(" • ") || `Row #${latest._rowIndex || "-"
+}`;
 
   const toast = document.createElement("div");
-  toast.className = `toast ${hasUrgent ? "toast-urgent-row" : "toast-new-row"}`;
+  toast.className = `toast ${hasUrgent ? "toast-urgent-row" : "toast-new-row"
+}`;
   const headText = hasUrgent
-    ? `แจ้งเตือนงานด่วนใหม่! (+${newRows.length} แถว)`
-    : `มีข้อมูลบรรทัดใหม่เข้า Sheet (+${newRows.length} แถว)`;
+    ? `แจ้งเตือนงานด่วนใหม่! (+${newRows.length
+} แถว)`
+    : `มีข้อมูลบรรทัดใหม่เข้า Sheet (+${newRows.length
+} แถว)`;
   toast.innerHTML = `
-    <div class="toast-alert-head">${escapeHtml(headText)}</div>
-    <div class="toast-alert-sub">${escapeHtml(summaryLabel)}</div>
+    <div class="toast-alert-head">${escapeHtml(headText)
+}</div>
+    <div class="toast-alert-sub">${escapeHtml(summaryLabel)
+}</div>
   `;
   container.appendChild(toast);
   setTimeout(() => toast.remove(), 7500);
@@ -1251,7 +1262,8 @@ function detectAndNotifyNewRows() {
 
 function loadCustomCardConfigs(sheetKey) {
   try {
-    const raw = safeGetLocal(`GSHEET_CARD_CONFIGS_V2_${sheetKey}`);
+    const raw = safeGetLocal(`GSHEET_CARD_CONFIGS_V2_${sheetKey
+}`);
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed)) return parsed;
@@ -1262,7 +1274,8 @@ function loadCustomCardConfigs(sheetKey) {
 
 function saveCustomCardConfigs(sheetKey, configs) {
   try {
-    safeSetLocal(`GSHEET_CARD_CONFIGS_V2_${sheetKey}`, JSON.stringify(configs));
+    safeSetLocal(`GSHEET_CARD_CONFIGS_V2_${sheetKey
+}`, JSON.stringify(configs));
   } catch (_) {}
 }
 
@@ -1278,7 +1291,7 @@ function getColumnValueCounts(colName, scopedRows) {
   return { counts, sortedGroups, orderedValues };
 }
 let selectedSecondaryCol = "";
-let activeNavView = "overview"; // "overview" | "jobs" | "analytics"
+let activeNavView = "overview";
 let sumPrimaryCol = "";
 let sumSecondaryCol = "";
 let sumDateCol = "";
@@ -1287,18 +1300,18 @@ let currentSearch = "";
 let sortState = { column: "", direction: "asc" };
 const ROWS_PER_PAGE = 20;
 let currentPage = 1;
-let rowCutoffLimit = Number(safeGetLocal("GSHEET_ROW_CUTOFF")) || 0; // 0 = แสดงทั้งหมด, >0 = แสดงถึงแถวที่ระบุ และเลื่อนตามอัตโนมัติเมื่อมีการกรอกข้อมูลเพิ่มในฟอร์มถัดไป
+let rowCutoffLimit = Number(safeGetLocal("GSHEET_ROW_CUTOFF")) || 0;
 let rowCutoffBaselineFilled = Number(safeGetLocal("GSHEET_ROW_CUTOFF_BASELINE_FILLED")) || 0;
 let hideTemplateBlanks = safeGetLocal("GSHEET_HIDE_TEMPLATE_BLANKS") !== "false";
 
-// ตรวจสอบว่าเป็น "แถวที่กรอกข้อมูลจริงแล้ว" หรือเป็นแค่ "แถวฟอร์มที่รันเลข Job / ใส่ขีด '-' รอไว้เฉยๆ"
+
 function isSubstantiveDataRow(row) {
   if (!row || sheetHeaders.length === 0) return false;
   if (sheetHeaders.length === 1) {
     const onlyVal = String(row[sheetHeaders[0]] ?? "").trim();
     return onlyVal !== "" && onlyVal !== "-" && onlyVal !== "--";
   }
-  // นับจำนวนคอลัมน์ที่ไม่ใช่คอลัมน์แรก (หรือคอลัมน์ที่ 2 ขึ้นไป เช่น Date, Customer, Equipment) ที่มีค่าจริง (ไม่ใช่ว่าง และไม่ใช่แค่ '-')
+
   let filledDetailCols = 0;
   for (let i = 1; i < sheetHeaders.length; i++) {
     const val = String(row[sheetHeaders[i]] ?? "").trim();
@@ -1306,15 +1319,15 @@ function isSubstantiveDataRow(row) {
       filledDetailCols++;
     }
   }
-  // ถ้ามีรายละเอียดอย่างน้อย 1 ช่อง (เช่น วันที่ หรือ ชื่อลูกค้า หรือ เครื่องมือ) ถือว่าเป็นข้อมูลจริง
+
   return filledDetailCols >= 1;
 }
 
-// หาตำแหน่งใน rowsData ของแถวที่มีหมายเลข _rowIndex ตรงกับ cutoff หรือใกล้เคียงที่สุด
+
 function getEffectiveCutoff() {
   if (rowCutoffLimit <= 0) return 0;
 
-  // นับจำนวนแถวที่มีข้อมูลจริงทั้งหมดในตอนนี้ เทียบกับตอนที่ผู้ใช้ตั้งค่าครั้งแรก
+
   const currentSubstantiveCount = rowsData.filter(isSubstantiveDataRow).length;
   const newlyFilledDelta = (rowCutoffBaselineFilled > 0 && currentSubstantiveCount > rowCutoffBaselineFilled)
     ? (currentSubstantiveCount - rowCutoffBaselineFilled)
@@ -1328,7 +1341,7 @@ function getScopedRows() {
   let scoped = rowsData;
 
   if (effectiveSheetRow > 0) {
-    // กรองเอาเฉพาะแถวที่มีเลขบรรทัดใน Google Sheet (_rowIndex) <= effectiveSheetRow (เช่น Row 1 ถึง 5687 และเมื่อกรอก 5688 จะขยับเป็น <= 5688 อัตโนมัติ)
+
     scoped = scoped.filter(r => (r._rowIndex || 0) <= effectiveSheetRow);
   }
 
@@ -1453,12 +1466,12 @@ function showToast(message) {
   setTimeout(() => toast.remove(), 3400);
 }
 
-// แปลง URL ที่ผู้ใช้กรอกให้รองรับทั้ง Apps Script Web App URL, ลิงก์ Google Sheet โดยตรง และลิงก์ Publish to Web
+
 function parseConnectionTarget(rawInput, tabOverride = "") {
   const trimmed = String(rawInput || "").trim();
   if (!trimmed) return { mode: "none" };
 
-  // กรณีที่ 1: Google Apps Script Web App URL
+
   if (trimmed.startsWith("https://script.google.com/")) {
     return {
       mode: "apps_script",
@@ -1467,7 +1480,7 @@ function parseConnectionTarget(rawInput, tabOverride = "") {
     };
   }
 
-  // กรณีที่ 2: ลิงก์ Publish to the web (https://docs.google.com/spreadsheets/d/e/{PUB_ID}/...)
+
   const pubMatch = trimmed.match(/\/spreadsheets\/d\/e\/([a-zA-Z0-9-_]+)/);
   if (pubMatch) {
     const gidMatch = trimmed.match(/[#&?]gid=([0-9]+)/);
@@ -1479,7 +1492,7 @@ function parseConnectionTarget(rawInput, tabOverride = "") {
     };
   }
 
-  // กรณีที่ 3: ลิงก์ Google Sheets โดยตรง (https://docs.google.com/spreadsheets/d/{ID}/...)
+
   const sheetIdMatch = trimmed.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
   if (sheetIdMatch && sheetIdMatch[1] !== "e") {
     const spreadsheetId = sheetIdMatch[1];
@@ -1583,7 +1596,7 @@ function updateConnectionState(stateText, statusType = "offline") {
   applyRoleUI();
 }
 
-// วิเคราะห์คอลัมน์อัตโนมัติเพื่อหาคอลัมน์หมวดหมู่ (เช่น Status, ประเภท, แผนก) มาทำ KPI Cards
+
 function detectBestGroupingColumns() {
   urgentRuleConfig = loadUrgentRuleConfig(activeTabName || "default");
 
@@ -1593,14 +1606,14 @@ function detectBestGroupingColumns() {
     return;
   }
 
-  // หาคอลัมน์ที่มีค่าซ้ำกันเป็นหมวดหมู่ (จำนวนค่าที่ไม่ซ้ำอยู่ระหว่าง 2 ถึง 12 ค่า)
+
   const candidates = sheetHeaders.map(col => {
     const vals = rowsData.map(r => String(r[col] ?? "").trim()).filter(v => v !== "");
     const unique = new Set(vals);
     return { col, uniqueCount: unique.size, nonEmpty: vals.length };
   }).filter(item => item.nonEmpty > 0 && item.uniqueCount >= 2 && item.uniqueCount <= 15);
 
-  // ให้ความสำคัญกับคอลัมน์ที่มีคำว่า status, สถานะ, type, category, group, แผนก, ช่าง, technician
+
   const priorityRegex = /(status|สถานะ|type|category|group|department|แผนก|ช่าง|tech|state|ระดับ|priority)/i;
   candidates.sort((a, b) => {
     const aPrio = priorityRegex.test(a.col) ? 0 : 1;
@@ -1640,7 +1653,7 @@ function renderSlaEqualizer(pct) {
   let html = "";
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
-      // Rising organic wave pattern from left to right (Crextio Attendance Dot-Matrix)
+
       const waveHeight = Math.min(rows, Math.max(1, Math.ceil(((c + 2) / cols) * rows)));
       const isWithinWave = (rows - r) <= waveHeight;
       let cls = "eq-dot";
@@ -1649,7 +1662,8 @@ function renderSlaEqualizer(pct) {
       } else if (isWithinWave && c < Math.max(filledCols + 3, 5)) {
         cls = "eq-dot soft";
       }
-      html += `<span class="${cls}"></span>`;
+      html += `<span class="${cls
+}"></span>`;
     }
   }
   el.innerHTML = html;
@@ -1666,19 +1680,28 @@ function renderThroughputWidget(filteredCount, totalRows) {
     const darkArc = Math.max(0, c - goldArc);
     donutEl.innerHTML = `
       <svg viewBox="0 0 96 96" width="96" height="96">
-        <circle cx="48" cy="48" r="${r}" fill="none" stroke="#e9e6dc" stroke-width="10"/>
-        <circle cx="48" cy="48" r="${r}" fill="none" stroke="#222326" stroke-width="10"
-          stroke-dasharray="${darkArc} ${c}" stroke-dashoffset="${-goldArc}"
+        <circle cx="48" cy="48" r="${r
+}" fill="none" stroke="#e9e6dc" stroke-width="10"/>
+        <circle cx="48" cy="48" r="${r
+}" fill="none" stroke="#222326" stroke-width="10"
+          stroke-dasharray="${darkArc
+} ${c
+}" stroke-dashoffset="${-goldArc
+}"
           transform="rotate(-90 48 48)"/>
-        <circle cx="48" cy="48" r="${r}" fill="none" stroke="#f9d65c" stroke-width="10"
-          stroke-dasharray="${goldArc} ${c}" stroke-dashoffset="0" stroke-linecap="round"
+        <circle cx="48" cy="48" r="${r
+}" fill="none" stroke="#f9d65c" stroke-width="10"
+          stroke-dasharray="${goldArc
+} ${c
+}" stroke-dashoffset="0" stroke-linecap="round"
           transform="rotate(-90 48 48)"/>
-        <text x="48" y="52" text-anchor="middle" fill="#1f2023" font-size="16" font-weight="400">${matchPct}%</text>
+        <text x="48" y="52" text-anchor="middle" fill="#1f2023" font-size="16" font-weight="400">${matchPct
+}%</text>
       </svg>
     `;
   }
 
-  // คำนวณอัตราความสมบูรณ์ของข้อมูลในทุกช่อง (Cell Fill Rate)
+
   let totalCells = totalRows * sheetHeaders.length;
   let filledCells = 0;
   getScopedRows().forEach(row => {
@@ -1689,16 +1712,18 @@ function renderThroughputWidget(filteredCount, totalRows) {
   const fillRate = totalCells > 0 ? Math.round((filledCells / totalCells) * 100) : 0;
 
   document.getElementById("donutActiveCount").textContent = filteredCount;
-  document.getElementById("donutOnTimeRate").textContent = `${fillRate}%`;
+  document.getElementById("donutOnTimeRate").textContent = `${fillRate
+}%`;
 
-  // วาดกราฟแท่งแสดงอัตราข้อมูลครบถ้วนของแต่ละคอลัมน์ (สูงสุด 7 คอลัมน์แรก)
+
   const barsEl = document.getElementById("weeklyBarChart");
   if (barsEl) {
     if (sheetHeaders.length === 0 || totalRows === 0) {
       barsEl.innerHTML = ["C1", "C2", "C3", "C4", "C5", "C6", "C7"].map(lbl => `
         <div class="w-bar-col">
           <div class="w-bar-pill w-bar-pill-empty"></div>
-          <span class="w-bar-day">${lbl}</span>
+          <span class="w-bar-day">${lbl
+}</span>
         </div>
       `).join("");
     } else {
@@ -1710,13 +1735,20 @@ function renderThroughputWidget(filteredCount, totalRows) {
         const cls = idx === 0 ? "today" : (nonEmpty > 0 ? "has-val" : "");
         const shortName = col.length > 5 ? col.slice(0, 4) + "." : col;
         return `
-          <div class="w-bar-col" title="${escapeHtml(col)}: ${nonEmpty}/${totalRows} rows filled">
-            <div class="w-bar-pill ${cls}" data-bar-h="${h}"></div>
-            <span class="w-bar-day">${escapeHtml(shortName)}</span>
+          <div class="w-bar-col" title="${escapeHtml(col)
+}: ${nonEmpty
+}/${totalRows
+} rows filled">
+            <div class="w-bar-pill ${cls
+}" data-bar-h="${h
+}"></div>
+            <span class="w-bar-day">${escapeHtml(shortName)
+}</span>
           </div>
         `;
       }).join("");
-      barsEl.querySelectorAll("[data-bar-h]").forEach(el => { el.style.height = `${el.dataset.barH}px`; });
+      barsEl.querySelectorAll("[data-bar-h]").forEach(el => { el.style.height = `${el.dataset.barH
+}px`; });
     }
   }
 }
@@ -1726,7 +1758,8 @@ let isQueueColDrawerOpen = false;
 
 function loadQueueColConfig(sheetKey) {
   try {
-    const raw = safeGetLocal(`GSHEET_QUEUE_COLS_${sheetKey}`);
+    const raw = safeGetLocal(`GSHEET_QUEUE_COLS_${sheetKey
+}`);
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed && typeof parsed === "object") return parsed;
@@ -1737,7 +1770,8 @@ function loadQueueColConfig(sheetKey) {
 
 function saveQueueColConfig(sheetKey, cfg) {
   try {
-    safeSetLocal(`GSHEET_QUEUE_COLS_${sheetKey}`, JSON.stringify(cfg));
+    safeSetLocal(`GSHEET_QUEUE_COLS_${sheetKey
+}`, JSON.stringify(cfg));
   } catch (_) {}
 }
 
@@ -1812,7 +1846,8 @@ function renderLatestRecordsPreview() {
   const scoped = getScopedRows();
   const urgentRows = isConnected && sheetHeaders.length > 0 ? scoped.filter(isUrgentRow) : [];
   if (urgentBtn) {
-    urgentBtn.textContent = isConnected && sheetHeaders.length > 0 ? `งานด่วน (${urgentRows.length})` : "งานด่วน";
+    urgentBtn.textContent = isConnected && sheetHeaders.length > 0 ? `งานด่วน (${urgentRows.length
+})` : "งานด่วน";
   }
 
   if (!isConnected || scoped.length === 0 || sheetHeaders.length === 0) {
@@ -1824,7 +1859,8 @@ function renderLatestRecordsPreview() {
       <div class="plan-row-pill">
         <div class="plan-left">
           <span class="check-circle"></span>
-          <span class="plan-title u-text-muted">${!isConnected ? "Connect any Google Sheet to preview rows" : "No data rows found in this sheet"}</span>
+          <span class="plan-title u-text-muted">${!isConnected ? "Connect any Google Sheet to preview rows" : "No data rows found in this sheet"
+}</span>
         </div>
         <span class="plan-time">--</span>
       </div>
@@ -1845,18 +1881,31 @@ function renderLatestRecordsPreview() {
   const sSel = document.getElementById("queueSecondaryColSel");
   const bSel = document.getElementById("queueBadgeColSel");
   if (pSel && sSel && bSel) {
-    pSel.innerHTML = sheetHeaders.map(h => `<option value="${escapeHtml(h)}" ${h === qCols.primary ? "selected" : ""}>${escapeHtml(h)}</option>`).join("");
-    sSel.innerHTML = sheetHeaders.map(h => `<option value="${escapeHtml(h)}" ${h === qCols.secondary ? "selected" : ""}>${escapeHtml(h)}</option>`).join("");
-    bSel.innerHTML = sheetHeaders.map(h => `<option value="${escapeHtml(h)}" ${h === qCols.badge ? "selected" : ""}>${escapeHtml(h)}</option>`).join("");
+    pSel.innerHTML = sheetHeaders.map(h => `<option value="${escapeHtml(h)
+}" ${h === qCols.primary ? "selected" : ""
+}>${escapeHtml(h)
+}</option>`).join("");
+    sSel.innerHTML = sheetHeaders.map(h => `<option value="${escapeHtml(h)
+}" ${h === qCols.secondary ? "selected" : ""
+}>${escapeHtml(h)
+}</option>`).join("");
+    bSel.innerHTML = sheetHeaders.map(h => `<option value="${escapeHtml(h)
+}" ${h === qCols.badge ? "selected" : ""
+}>${escapeHtml(h)
+}</option>`).join("");
   }
 
   const sourcePool = isUrgentMode ? urgentRows : scoped;
   const shownCount = Math.min(4, sourcePool.length);
-  document.getElementById("planRatioLabel").textContent = `${shownCount}/${sourcePool.length}`;
+  document.getElementById("planRatioLabel").textContent = `${shownCount
+}/${sourcePool.length
+}`;
   if (subEl) {
     subEl.textContent = isUrgentMode
-      ? (urgentRows.length > 0 ? `พบงานด่วนทั้งหมด ${urgentRows.length.toLocaleString()} แถว • คลิกเพื่อดูในตาราง` : "ไม่มีงานด่วนค้างในขณะนี้")
-      : `แสดง 4 รายการล่าสุดจาก ${scoped.length.toLocaleString()} แถว • คลิกเพื่อดูในตาราง`;
+      ? (urgentRows.length > 0 ? `พบงานด่วนทั้งหมด ${urgentRows.length.toLocaleString()
+} แถว • คลิกเพื่อดูในตาราง` : "ไม่มีงานด่วนค้างในขณะนี้")
+      : `แสดง 4 รายการล่าสุดจาก ${scoped.length.toLocaleString()
+} แถว • คลิกเพื่อดูในตาราง`;
   }
 
   if (sourcePool.length === 0 && isUrgentMode) {
@@ -1886,25 +1935,34 @@ function renderLatestRecordsPreview() {
   listEl.innerHTML = "";
   previewRows.forEach(row => {
     const rowUrgent = isUrgentRow(row);
-    const v1 = String(row[qCols.primary] || "").trim() || `#${row._rowIndex || "-"}`;
+    const v1 = String(row[qCols.primary] || "").trim() || `#${row._rowIndex || "-"
+}`;
     const v2 = qCols.secondary !== qCols.primary ? String(row[qCols.secondary] || "").trim() : "";
-    const primaryText = v2 ? `${v1} — ${v2}` : v1;
+    const primaryText = v2 ? `${v1
+} — ${v2
+}` : v1;
     const rawBadge = String(row[qCols.badge] || "").trim();
-    const badgeVal = rowUrgent ? (rawBadge || "ด่วน") : (rawBadge || `Row ${row._rowIndex || "-"}`);
+    const badgeVal = rowUrgent ? (rawBadge || "ด่วน") : (rawBadge || `Row ${row._rowIndex || "-"
+}`);
 
     const pill = document.createElement("div");
-    pill.className = `plan-row-pill ${rowUrgent ? "urgent-tint" : "done-tint"}`;
-    pill.title = `คลิกเพื่อเปิดดูแถวที่ ${row._rowIndex || "-"} ในตาราง`;
+    pill.className = `plan-row-pill ${rowUrgent ? "urgent-tint" : "done-tint"
+}`;
+    pill.title = `คลิกเพื่อเปิดดูแถวที่ ${row._rowIndex || "-"
+} ในตาราง`;
     pill.innerHTML = `
       <div class="plan-left">
         <span class="check-circle">
           ${rowUrgent
             ? "!"
-            : '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>'}
+            : '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>'
+}
         </span>
-        <span class="plan-title">${escapeHtml(primaryText)}</span>
+        <span class="plan-title">${escapeHtml(primaryText)
+}</span>
       </div>
-      <span class="plan-time">${escapeHtml(badgeVal)}</span>
+      <span class="plan-time">${escapeHtml(badgeVal)
+}</span>
     `;
     pill.addEventListener("click", () => jumpToSpecificRowInTable(row));
     listEl.appendChild(pill);
@@ -1958,13 +2016,18 @@ function renderCrextioProgressStrip(scopedRows, urgentCount) {
   const pct1 = Math.max(1, Math.round((g1[1] / total) * 100));
   const pct2 = g2[1] > 0 ? Math.max(1, Math.round((g2[1] / total) * 100)) : 0;
   const pct3 = g3[1] > 0 ? Math.max(1, Math.round((g3[1] / total) * 100)) : 0;
-  const urgentPct = urgentCount > 0 ? `${urgentCount}` : "0%";
+  const urgentPct = urgentCount > 0 ? `${urgentCount
+}` : "0%";
 
   const segments = [
-    { label: g1[0], text: `${pct1}%`, pillCls: "dark", flexVal: Math.max(1.4, pct1 / 22), filter: { col: selectedGroupCol, val: g1[0] } },
-    { label: g2[0], text: `${pct2}%`, pillCls: "gold", flexVal: Math.max(0.95, pct2 / 22), filter: g2[1] > 0 ? { col: selectedGroupCol, val: g2[0] } : null },
-    { label: g3[0], text: `${pct3}%`, pillCls: "hatched", flexVal: Math.max(0.95, pct3 / 22), filter: g3[1] > 0 ? { col: selectedGroupCol, val: g3[0] } : null },
-    { label: "งานด่วน", text: urgentCount > 0 ? `${urgentCount} ด่วน` : urgentPct, pillCls: urgentCount > 0 ? "urgent-pill" : "outline", flexVal: 0.85, filter: { col: URGENT_CARD_COL, val: "URGENT" } }
+    { label: g1[0], text: `${pct1
+}%`, pillCls: "dark", flexVal: Math.max(1.4, pct1 / 22), filter: { col: selectedGroupCol, val: g1[0] } },
+    { label: g2[0], text: `${pct2
+}%`, pillCls: "gold", flexVal: Math.max(0.95, pct2 / 22), filter: g2[1] > 0 ? { col: selectedGroupCol, val: g2[0] } : null },
+    { label: g3[0], text: `${pct3
+}%`, pillCls: "hatched", flexVal: Math.max(0.95, pct3 / 22), filter: g3[1] > 0 ? { col: selectedGroupCol, val: g3[0] } : null },
+    { label: "งานด่วน", text: urgentCount > 0 ? `${urgentCount
+} ด่วน` : urgentPct, pillCls: urgentCount > 0 ? "urgent-pill" : "outline", flexVal: 0.85, filter: { col: URGENT_CARD_COL, val: "URGENT" } }
   ];
 
   stripEl.innerHTML = "";
@@ -1972,10 +2035,14 @@ function renderCrextioProgressStrip(scopedRows, urgentCount) {
     const item = document.createElement("div");
     item.className = "cx-seg-item";
     item.style.flex = String(seg.flexVal.toFixed(2));
-    item.title = `คลิกเพื่อกรองเฉพาะ "${seg.label}"`;
+    item.title = `คลิกเพื่อกรองเฉพาะ "${seg.label
+}"`;
     item.innerHTML = `
-      <span class="cx-seg-label">${escapeHtml(seg.label)}</span>
-      <div class="cx-seg-pill ${seg.pillCls}"><span>${escapeHtml(seg.text)}</span></div>
+      <span class="cx-seg-label">${escapeHtml(seg.label)
+}</span>
+      <div class="cx-seg-pill ${seg.pillCls
+}"><span>${escapeHtml(seg.text)
+}</span></div>
     `;
     if (seg.filter) {
       item.addEventListener("click", () => {
@@ -2001,29 +2068,33 @@ function renderAnalytics() {
   const greetingEl = document.getElementById("heroGreetingTitle");
   if (greetingEl) {
     greetingEl.textContent = isConnected && activeTabName
-      ? `ภาพรวมข้อมูลชีต ${activeTabName}`
+      ? `ภาพรวมข้อมูลชีต ${activeTabName
+}`
       : "สวัสดี, ภาพรวมงานสอบเทียบ";
   }
   renderCrextioProgressStrip(scopedRows, urgentTotalCount);
 
-  // Top Right Metrics & Full Screen Bar
+
   document.getElementById("heroTopRows").textContent = totalRows.toLocaleString();
   document.getElementById("heroTopCols").textContent = totalCols.toLocaleString();
   document.getElementById("heroTopFiltered").textContent = filtered.length.toLocaleString();
   document.getElementById("seeAllCount").textContent = totalRows.toLocaleString();
 
   const fsUrgentBadge = document.getElementById("fsUrgentCountBadge");
-  if (fsUrgentBadge) fsUrgentBadge.textContent = `งานด่วน ${urgentTotalCount.toLocaleString()}`;
+  if (fsUrgentBadge) fsUrgentBadge.textContent = `งานด่วน ${urgentTotalCount.toLocaleString()
+}`;
   const fsSheetTitle = document.getElementById("fsSheetTitle");
-  if (fsSheetTitle) fsSheetTitle.textContent = activeTabName ? `Sheet "${activeTabName}" — Live Monitor` : "TMC Live Workload Monitor";
+  if (fsSheetTitle) fsSheetTitle.textContent = activeTabName ? `Sheet "${activeTabName
+}" — Live Monitor` : "TMC Live Workload Monitor";
 
-  // Urgent Filter Button in Table Toolbar
+
   const urgentFilterBtn = document.getElementById("urgentOnlyFilterBtn");
   const urgentFilterText = document.getElementById("urgentFilterBtnText");
   if (urgentFilterBtn && urgentFilterText) {
     if (isConnected && totalCols > 0) {
       urgentFilterBtn.style.display = "inline-flex";
-      urgentFilterText.textContent = `งานด่วน (${urgentTotalCount.toLocaleString()})`;
+      urgentFilterText.textContent = `งานด่วน (${urgentTotalCount.toLocaleString()
+})`;
       const isUrgentActive = Boolean(activeCardFilter && activeCardFilter.col === URGENT_CARD_COL);
       urgentFilterBtn.classList.toggle("active", isUrgentActive);
     } else {
@@ -2031,7 +2102,7 @@ function renderAnalytics() {
     }
   }
 
-  // Group-By Column Selector, Quick Add Card & Customize Button
+
   const groupSelect = document.getElementById("groupByColSelect");
   const quickAddBtn = document.getElementById("quickAddCardBtn");
   const customizeBtn = document.getElementById("customizeCardsBtn");
@@ -2040,7 +2111,10 @@ function renderAnalytics() {
     if (quickAddBtn) quickAddBtn.style.display = "inline-block";
     customizeBtn.style.display = "inline-block";
     groupSelect.innerHTML = sheetHeaders.map(h =>
-      `<option value="${escapeHtml(h)}" ${h === selectedGroupCol ? "selected" : ""}>Column: ${escapeHtml(h)}</option>`
+      `<option value="${escapeHtml(h)
+}" ${h === selectedGroupCol ? "selected" : ""
+}>Column: ${escapeHtml(h)
+}</option>`
     ).join("");
   } else {
     groupSelect.style.display = "none";
@@ -2048,7 +2122,7 @@ function renderAnalytics() {
     customizeBtn.style.display = "none";
   }
 
-  // Dynamic N-Card Sub-Metrics Grid
+
   const metricsGrid = document.getElementById("dynamicSubMetricsGrid");
   const colFilterSelect = document.getElementById("dynamicColFilterSelect");
   metricsGrid.innerHTML = "";
@@ -2062,26 +2136,39 @@ function renderAnalytics() {
       { label: "Tabs", tag: "Sync", val: "0", unit: "tabs", desc: "Multi-sheet" }
     ];
     metricsGrid.innerHTML = placeholders.map((p, idx) => `
-      <div class="sub-metric-item ${idx === 0 ? "active" : ""}">
-        <div class="sub-top"><span>${p.label}</span><span class="status-tag tag-sky">${p.tag}</span></div>
-        <div class="sub-val-row"><strong>${p.val}</strong><small>${p.unit}</small></div>
-        <div class="sub-desc">${p.desc}</div>
-        <div class="dot-ruler" id="rulerPlaceholder_${idx}"></div>
+      <div class="sub-metric-item ${idx === 0 ? "active" : ""
+}">
+        <div class="sub-top"><span>${p.label
+}</span><span class="status-tag tag-sky">${p.tag
+}</span></div>
+        <div class="sub-val-row"><strong>${p.val
+}</strong><small>${p.unit
+}</small></div>
+        <div class="sub-desc">${p.desc
+}</div>
+        <div class="dot-ruler" id="rulerPlaceholder_${idx
+}"></div>
       </div>
     `).join("");
-    [0.2, 0.2, 0.2, 0.2].forEach((r, idx) => renderDotRuler(`rulerPlaceholder_${idx}`, r));
+    [0.2, 0.2, 0.2, 0.2].forEach((r, idx) => renderDotRuler(`rulerPlaceholder_${idx
+}`, r));
   } else {
-    // อัปเดต Dropdown กรองในแถบเครื่องมือตารางตามคอลัมน์หลัก (หรือคอลัมน์ของการ์ดที่ถูกคลิกเลือก)
+
     const toolbarFilterCol = (activeCardFilter && sheetHeaders.includes(activeCardFilter.col))
       ? activeCardFilter.col
       : selectedGroupCol;
     const { sortedGroups: toolbarGroups } = getColumnValueCounts(toolbarFilterCol, scopedRows);
 
     colFilterSelect.style.display = "inline-block";
-    colFilterSelect.innerHTML = `<option value="ALL">ทุกค่าใน ${escapeHtml(toolbarFilterCol)} (All)</option>` +
+    colFilterSelect.innerHTML = `<option value="ALL">ทุกค่าใน ${escapeHtml(toolbarFilterCol)
+} (All)</option>` +
       toolbarGroups.map(([val, cnt]) => {
         const isSel = activeCardFilter && activeCardFilter.col === toolbarFilterCol && activeCardFilter.val === val;
-        return `<option value="${escapeHtml(val)}" ${isSel ? "selected" : ""}>${escapeHtml(val)} (${cnt})</option>`;
+        return `<option value="${escapeHtml(val)
+}" ${isSel ? "selected" : ""
+}>${escapeHtml(val)
+} (${cnt
+})</option>`;
       }).join("");
 
     const resolvedConfigs = getResolvedCardConfigs(scopedRows);
@@ -2096,7 +2183,8 @@ function renderAnalytics() {
         tag: "All",
         tagClass: "tag-sky",
         count: totalRows,
-        desc: `${totalCols} columns detected`,
+        desc: `${totalCols
+} columns detected`,
         isActive: isAllActive,
         isUrgentCard: false
       }
@@ -2113,7 +2201,8 @@ function renderAnalytics() {
           val: "URGENT",
           orderedValues: ["URGENT"],
           title: "งานด่วน (Urgent)",
-          tag: `${pct}%`,
+          tag: `${pct
+}%`,
           tagClass: "tag-urgent",
           count: urgentTotalCount,
           desc: "แถวด่วนสีแดงทั้งหมด",
@@ -2132,10 +2221,12 @@ function renderAnalytics() {
         val: cfg.val,
         orderedValues: cfg.orderedValues,
         title: cfg.val,
-        tag: `${pct}%`,
+        tag: `${pct
+}%`,
         tagClass: tagStyles[i % tagStyles.length],
         count: cnt,
-        desc: `in ${cfg.col}`,
+        desc: `in ${cfg.col
+}`,
         isActive: isCardActive,
         isUrgentCard: false
       });
@@ -2143,47 +2234,71 @@ function renderAnalytics() {
 
     cardsData.forEach((c, idx) => {
       const cardEl = document.createElement("div");
-      cardEl.className = `sub-metric-item ${c.isUrgentCard ? "urgent-card" : ""} ${c.isActive ? "active" : ""}`.trim();
+      cardEl.className = `sub-metric-item ${c.isUrgentCard ? "urgent-card" : ""
+} ${c.isActive ? "active" : ""
+}`.trim();
 
       let titleHtml = "";
       if (c.slotIdx === -1 || c.isUrgentCard) {
-        titleHtml = `<span class="u-truncate">${escapeHtml(c.title)}</span>`;
+        titleHtml = `<span class="u-truncate">${escapeHtml(c.title)
+}</span>`;
       } else {
-        titleHtml = `<select class="card-slot-picker" data-slot="${c.slotIdx}" title="คลิกเพื่อเปลี่ยนค่า (Value) ที่แสดงในการ์ดนี้">
-            ${c.orderedValues.map(v => `<option value="${escapeHtml(v)}" ${v === c.val ? "selected" : ""}>${escapeHtml(v)}</option>`).join("")}
+        titleHtml = `<select class="card-slot-picker" data-slot="${c.slotIdx
+}" title="คลิกเพื่อเปลี่ยนค่า (Value) ที่แสดงในการ์ดนี้">
+            ${c.orderedValues.map(v => `<option value="${escapeHtml(v)
+}" ${v === c.val ? "selected" : ""
+}>${escapeHtml(v)
+}</option>`).join("")
+}
            </select>`;
       }
 
       const removeBtnHtml = c.slotIdx >= 0
-        ? `<button type="button" class="card-remove-btn" data-remove-slot="${c.slotIdx}" title="ลบการ์ดใบนี้ออก" aria-label="ลบการ์ด">&times;</button>`
+        ? `<button type="button" class="card-remove-btn" data-remove-slot="${c.slotIdx
+}" title="ลบการ์ดใบนี้ออก" aria-label="ลบการ์ด">&times;</button>`
         : "";
 
       const descHtml = c.slotIdx === -1
-        ? `<div class="sub-desc">${escapeHtml(c.desc)}</div>`
+        ? `<div class="sub-desc">${escapeHtml(c.desc)
+}</div>`
         : `<div class="sub-desc">
-            <select class="card-col-picker" data-slot="${c.slotIdx}" title="คลิกเพื่อเปลี่ยนคอลัมน์ (Column) หรือสลับเป็นการ์ดงานด่วน">
-              <option value="${URGENT_CARD_COL}" ${c.isUrgentCard ? "selected" : ""}>[ด่วน] งานด่วนทั้งหมด</option>
-              ${sheetHeaders.map(h => `<option value="${escapeHtml(h)}" ${!c.isUrgentCard && h === c.col ? "selected" : ""}>in ${escapeHtml(h)}</option>`).join("")}
+            <select class="card-col-picker" data-slot="${c.slotIdx
+}" title="คลิกเพื่อเปลี่ยนคอลัมน์ (Column) หรือสลับเป็นการ์ดงานด่วน">
+              <option value="${URGENT_CARD_COL
+}" ${c.isUrgentCard ? "selected" : ""
+}>[ด่วน] งานด่วนทั้งหมด</option>
+              ${sheetHeaders.map(h => `<option value="${escapeHtml(h)
+}" ${!c.isUrgentCard && h === c.col ? "selected" : ""
+}>in ${escapeHtml(h)
+}</option>`).join("")
+}
             </select>
            </div>`;
 
       cardEl.innerHTML = `
         <div class="sub-top">
-          ${titleHtml}
+          ${titleHtml
+}
           <div class="sub-top-right">
-            <span class="status-tag ${c.tagClass}">${escapeHtml(c.tag)}</span>
-            ${removeBtnHtml}
+            <span class="status-tag ${c.tagClass
+}">${escapeHtml(c.tag)
+}</span>
+            ${removeBtnHtml
+}
           </div>
         </div>
         <div class="sub-val-row">
-          <strong>${c.count.toLocaleString()}</strong>
+          <strong>${c.count.toLocaleString()
+}</strong>
           <small>rows</small>
         </div>
-        ${descHtml}
-        <div class="dot-ruler" id="dynRuler_${idx}"></div>
+        ${descHtml
+}
+        <div class="dot-ruler" id="dynRuler_${idx
+}"></div>
       `;
 
-      // ลบการ์ดใบนี้
+
       const remBtn = cardEl.querySelector(".card-remove-btn");
       if (remBtn) {
         remBtn.addEventListener("click", (e) => {
@@ -2202,7 +2317,7 @@ function renderAnalytics() {
         });
       }
 
-      // เปลี่ยนค่า (Value) ภายในการ์ดใบนี้โดยเฉพาะ
+
       const slotPicker = cardEl.querySelector(".card-slot-picker");
       if (slotPicker) {
         slotPicker.addEventListener("click", (e) => e.stopPropagation());
@@ -2218,11 +2333,13 @@ function renderAnalytics() {
           }
           renderAnalytics();
           renderTable();
-          showToast(`เปลี่ยนการ์ดช่องที่ ${sIdx + 2} เป็น "${e.target.value}" แล้ว`);
+          showToast(`เปลี่ยนการ์ดช่องที่ ${sIdx + 2
+} เป็น "${e.target.value
+}" แล้ว`);
         });
       }
 
-      // เปลี่ยนคอลัมน์ (Column) ภายในการ์ดใบนี้แยกอิสระจากใบอื่น!
+
       const colPicker = cardEl.querySelector(".card-col-picker");
       if (colPicker) {
         colPicker.addEventListener("click", (e) => e.stopPropagation());
@@ -2245,7 +2362,8 @@ function renderAnalytics() {
           }
           renderAnalytics();
           renderTable();
-          showToast(newCol === URGENT_CARD_COL ? "เปลี่ยนเป็นการ์ดงานด่วนแล้ว" : `เปลี่ยนคอลัมน์เป็น "${newCol}" แล้ว`);
+          showToast(newCol === URGENT_CARD_COL ? "เปลี่ยนเป็นการ์ดงานด่วนแล้ว" : `เปลี่ยนคอลัมน์เป็น "${newCol
+}" แล้ว`);
         });
       }
 
@@ -2262,19 +2380,26 @@ function renderAnalytics() {
       });
 
       metricsGrid.appendChild(cardEl);
-      renderDotRuler(`dynRuler_${idx}`, totalRows > 0 ? c.count / totalRows : 0.1);
+      renderDotRuler(`dynRuler_${idx
+}`, totalRows > 0 ? c.count / totalRows : 0.1);
     });
   }
 
-  // Sky Blue Gradient Hero Card
+
   document.getElementById("heroCompletionRate").textContent = totalRows;
-  document.getElementById("heroCompletionUnit").textContent = totalCols > 0 ? `rows across ${totalCols} columns` : "total records";
-  document.getElementById("slaPendingPill").textContent = `${totalCols} Cols`;
+  document.getElementById("heroCompletionUnit").textContent = totalCols > 0 ? `rows across ${totalCols
+} columns` : "total records";
+  document.getElementById("slaPendingPill").textContent = `${totalCols
+} Cols`;
   const effCutoff = getEffectiveCutoff();
   document.getElementById("slaSubText").textContent = isConnected
     ? (effCutoff > 0 && rowsData.length > effCutoff
-        ? `Showing Row 1 to ${totalRows.toLocaleString()} of ${rowsData.length.toLocaleString()} total rows (auto-expanding on inserted rows).`
-        : `Active sheet "${activeTabName || "Default"}" synced dynamically with ${totalCols} columns.`)
+        ? `Showing Row 1 to ${totalRows.toLocaleString()
+} of ${rowsData.length.toLocaleString()
+} total rows (auto-expanding on inserted rows).`
+        : `Active sheet "${activeTabName || "Default"
+}" synced dynamically with ${totalCols
+} columns.`)
     : "Connect any Google Sheet URL or Web App URL to visualize live data.";
 
   const activeRatioPct = totalRows > 0 ? (filtered.length / totalRows) * 100 : 0;
@@ -2283,16 +2408,18 @@ function renderAnalytics() {
   renderThroughputWidget(filtered.length, totalRows);
   renderLatestRecordsPreview();
 
-  // Card 3: Secondary Dimension Filter List
+
   const secListEl = document.getElementById("overviewTechList");
   secListEl.innerHTML = "";
 
   if (!isConnected || !selectedSecondaryCol) {
     document.getElementById("secondaryDimTitle").textContent = "Quick group filter";
     document.getElementById("secondaryDimSub").textContent = isConnected ? "Single dimension sheet" : "Connect sheet to view groups";
-    secListEl.innerHTML = `<div class="u-empty-note-sm">${isConnected ? "All columns are displayed in the table below." : "Waiting for Google Sheet connection."}</div>`;
+    secListEl.innerHTML = `<div class="u-empty-note-sm">${isConnected ? "All columns are displayed in the table below." : "Waiting for Google Sheet connection."
+}</div>`;
   } else {
-    document.getElementById("secondaryDimTitle").textContent = `Filter by ${selectedSecondaryCol}`;
+    document.getElementById("secondaryDimTitle").textContent = `Filter by ${selectedSecondaryCol
+}`;
     document.getElementById("secondaryDimSub").textContent = "Click any item below to filter rows";
 
     const secCounts = {};
@@ -2306,8 +2433,11 @@ function renderAnalytics() {
       .slice(0, 3)
       .forEach(([val, cnt]) => {
         const chip = document.createElement("div");
-        chip.className = `tech-pill-row ${selectedSecondaryValue === val ? "active" : ""}`;
-        chip.innerHTML = `<strong>${escapeHtml(val)}</strong><span>${cnt} rows</span>`;
+        chip.className = `tech-pill-row ${selectedSecondaryValue === val ? "active" : ""
+}`;
+        chip.innerHTML = `<strong>${escapeHtml(val)
+}</strong><span>${cnt
+} rows</span>`;
         chip.addEventListener("click", () => {
           selectedSecondaryValue = selectedSecondaryValue === val ? "ALL" : val;
           currentPage = 1;
@@ -2321,32 +2451,36 @@ function renderAnalytics() {
   renderSummaryView();
 }
 
-// ฟังก์ชันช่วยแปลงวันที่หลากหลายรูปแบบ (DD/MM/YY, DD/MM/YYYY, YYYY-MM-DD) ให้เป็น YYYY-MM สำหรับจัดกลุ่มรายเดือน
+
 function extractYearMonth(rawDateStr) {
   const s = String(rawDateStr || "").trim();
   if (!s) return null;
 
-  // Format: YYYY-MM-DD or YYYY/MM/DD
+
   let m = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
   if (m) {
     let y = parseInt(m[1], 10);
-    if (y > 2400) y -= 543; // แปลง พ.ศ. เป็น ค.ศ. เพื่อเรียงลำดับถูกต้อง
-    return `${y}-${String(m[2]).padStart(2, "0")}`;
+    if (y > 2400) y -= 543;
+    return `${y
+}-${String(m[2]).padStart(2, "0")
+}`;
   }
 
-  // Format: DD/MM/YYYY or DD-MM-YYYY or DD/MM/YY
+
   m = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})/);
   if (m) {
     const month = String(m[2]).padStart(2, "0");
     if (Number(month) < 1 || Number(month) > 12) return null;
     let y = parseInt(m[3], 10);
     if (y < 100) {
-      // ถ้าเป็นเลขปี 2 หลัก เช่น 26 (ค.ศ. 2026) หรือ 69 (พ.ศ. 2569 -> 2026)
+
       y = y >= 50 ? (2500 + y - 543) : (2000 + y);
     } else if (y > 2400) {
       y -= 543;
     }
-    return `${y}-${month}`;
+    return `${y
+}-${month
+}`;
   }
 
   return null;
@@ -2385,7 +2519,7 @@ function renderSummaryView() {
     return;
   }
 
-  // เลือกคอลัมน์เริ่มต้นอัตโนมัติสำหรับหน้า Summary ถ้ายังไม่เคยเลือก
+
   if (!sumPrimaryCol || !sheetHeaders.includes(sumPrimaryCol)) {
     const prio1 = sheetHeaders.find(h => /(status|สถานะ|equipment|type|category|เครื่องมือ|ประเภท)/i.test(h));
     sumPrimaryCol = prio1 || selectedGroupCol || sheetHeaders[0];
@@ -2399,11 +2533,20 @@ function renderSummaryView() {
     sumDateCol = prioDate || sheetHeaders[0];
   }
 
-  pSelect.innerHTML = sheetHeaders.map(h => `<option value="${escapeHtml(h)}" ${h === sumPrimaryCol ? "selected" : ""}>หลัก: ${escapeHtml(h)}</option>`).join("");
-  sSelect.innerHTML = sheetHeaders.map(h => `<option value="${escapeHtml(h)}" ${h === sumSecondaryCol ? "selected" : ""}>รอง: ${escapeHtml(h)}</option>`).join("");
-  dSelect.innerHTML = sheetHeaders.map(h => `<option value="${escapeHtml(h)}" ${h === sumDateCol ? "selected" : ""}>วันที่: ${escapeHtml(h)}</option>`).join("");
+  pSelect.innerHTML = sheetHeaders.map(h => `<option value="${escapeHtml(h)
+}" ${h === sumPrimaryCol ? "selected" : ""
+}>หลัก: ${escapeHtml(h)
+}</option>`).join("");
+  sSelect.innerHTML = sheetHeaders.map(h => `<option value="${escapeHtml(h)
+}" ${h === sumSecondaryCol ? "selected" : ""
+}>รอง: ${escapeHtml(h)
+}</option>`).join("");
+  dSelect.innerHTML = sheetHeaders.map(h => `<option value="${escapeHtml(h)
+}" ${h === sumDateCol ? "selected" : ""
+}>วันที่: ${escapeHtml(h)
+}</option>`).join("");
 
-  // 1. คำนวณอันดับของ Primary & Secondary Columns
+
   const buildRanking = (colName) => {
     const map = {};
     scopedRows.forEach(r => {
@@ -2417,7 +2560,7 @@ function renderSummaryView() {
   const pRank = buildRanking(sumPrimaryCol);
   const sRank = buildRanking(sumSecondaryCol);
 
-  // 2. คำนวณแนวโน้มรายเดือนจาก sumDateCol
+
   const monthMap = {};
   scopedRows.forEach(r => {
     const ym = extractYearMonth(r[sumDateCol]);
@@ -2426,57 +2569,85 @@ function renderSummaryView() {
   const sortedMonths = Object.entries(monthMap).sort((a, b) => a[0].localeCompare(b[0]));
   const peakMonth = [...sortedMonths].sort((a, b) => b[1] - a[1])[0];
 
-  // 3. อัปเดต 4 Executive Highlight Cards
+
   const topP = pRank[0];
   const topS = sRank[0];
   highlightsGrid.innerHTML = `
     <div class="sum-stat-card sky-highlight">
       <span class="sum-stat-label">ขอบเขตข้อมูลที่วิเคราะห์ (Scoped Rows)</span>
-      <strong class="sum-stat-value">${totalRows.toLocaleString()} รายการ</strong>
-      <span class="sum-stat-sub">จากทั้งหมด ${rowsData.length.toLocaleString()} แถว (${totalCols} คอลัมน์)</span>
+      <strong class="sum-stat-value">${totalRows.toLocaleString()
+} รายการ</strong>
+      <span class="sum-stat-sub">จากทั้งหมด ${rowsData.length.toLocaleString()
+} แถว (${totalCols
+} คอลัมน์)</span>
     </div>
     <div class="sum-stat-card">
-      <span class="sum-stat-label">อันดับ 1 ใน "${escapeHtml(sumPrimaryCol)}"</span>
-      <strong class="sum-stat-value" title="${topP ? escapeHtml(topP[0]) : "-"}">${topP ? escapeHtml(topP[0]) : "-"}</strong>
-      <span class="sum-stat-sub">${topP ? `${topP[1].toLocaleString()} รายการ (${Math.round((topP[1] / totalRows) * 100)}%)` : "ไม่พบข้อมูล"}</span>
+      <span class="sum-stat-label">อันดับ 1 ใน "${escapeHtml(sumPrimaryCol)
+}"</span>
+      <strong class="sum-stat-value" title="${topP ? escapeHtml(topP[0]) : "-"
+}">${topP ? escapeHtml(topP[0]) : "-"
+}</strong>
+      <span class="sum-stat-sub">${topP ? `${topP[1].toLocaleString()
+} รายการ (${Math.round((topP[1] / totalRows) * 100)
+}%)` : "ไม่พบข้อมูล"
+}</span>
     </div>
     <div class="sum-stat-card">
-      <span class="sum-stat-label">อันดับ 1 ใน "${escapeHtml(sumSecondaryCol)}"</span>
-      <strong class="sum-stat-value" title="${topS ? escapeHtml(topS[0]) : "-"}">${topS ? escapeHtml(topS[0]) : "-"}</strong>
-      <span class="sum-stat-sub">${topS ? `${topS[1].toLocaleString()} รายการ (${Math.round((topS[1] / totalRows) * 100)}%)` : "ไม่พบข้อมูล"}</span>
+      <span class="sum-stat-label">อันดับ 1 ใน "${escapeHtml(sumSecondaryCol)
+}"</span>
+      <strong class="sum-stat-value" title="${topS ? escapeHtml(topS[0]) : "-"
+}">${topS ? escapeHtml(topS[0]) : "-"
+}</strong>
+      <span class="sum-stat-sub">${topS ? `${topS[1].toLocaleString()
+} รายการ (${Math.round((topS[1] / totalRows) * 100)
+}%)` : "ไม่พบข้อมูล"
+}</span>
     </div>
     <div class="sum-stat-card">
-      <span class="sum-stat-label">เดือนที่ปริมาณงานสูงสุด (${escapeHtml(sumDateCol)})</span>
-      <strong class="sum-stat-value">${peakMonth ? escapeHtml(peakMonth[0]) : "-"}</strong>
-      <span class="sum-stat-sub">${peakMonth ? `${peakMonth[1].toLocaleString()} รายการในเดือนนี้` : "ไม่พบรูปแบบวันที่ในคอลัมน์นี้"}</span>
+      <span class="sum-stat-label">เดือนที่ปริมาณงานสูงสุด (${escapeHtml(sumDateCol)
+})</span>
+      <strong class="sum-stat-value">${peakMonth ? escapeHtml(peakMonth[0]) : "-"
+}</strong>
+      <span class="sum-stat-sub">${peakMonth ? `${peakMonth[1].toLocaleString()
+} รายการในเดือนนี้` : "ไม่พบรูปแบบวันที่ในคอลัมน์นี้"
+}</span>
     </div>
   `;
 
-  // 4. วาดกราฟแท่งรายเดือน (Monthly Trend)
-  document.getElementById("sumMonthlyTitle").textContent = `แนวโน้มปริมาณข้อมูลรายเดือน (${sumDateCol})`;
-  document.getElementById("sumMonthsCountBadge").textContent = `${sortedMonths.length} Months`;
+
+  document.getElementById("sumMonthlyTitle").textContent = `แนวโน้มปริมาณข้อมูลรายเดือน (${sumDateCol
+})`;
+  document.getElementById("sumMonthsCountBadge").textContent = `${sortedMonths.length
+} Months`;
   if (sortedMonths.length === 0) {
-    monthlyChart.innerHTML = `<div class="u-empty-chart">ไม่พบข้อมูลวันที่ในคอลัมน์ "${escapeHtml(sumDateCol)}" ลองเปลี่ยนเลือกคอลัมน์วันที่ด้านบน</div>`;
+    monthlyChart.innerHTML = `<div class="u-empty-chart">ไม่พบข้อมูลวันที่ในคอลัมน์ "${escapeHtml(sumDateCol)
+}" ลองเปลี่ยนเลือกคอลัมน์วันที่ด้านบน</div>`;
   } else {
-    const recentMonths = sortedMonths.slice(-12); // แสดงสูงสุด 12 เดือนล่าสุด
+    const recentMonths = sortedMonths.slice(-12);
     const maxM = Math.max(1, ...recentMonths.map(x => x[1]));
     monthlyChart.innerHTML = recentMonths.map(([ym, cnt]) => {
       const barH = Math.max(12, Math.round((cnt / maxM) * 135));
       return `
-        <div class="m-bar-group" title="${ym}: ${cnt.toLocaleString()} รายการ">
-          <span class="m-bar-val">${cnt.toLocaleString()}</span>
-          <div class="m-bar-col" data-bar-h="${barH}"></div>
-          <span class="m-bar-label">${escapeHtml(ym)}</span>
+        <div class="m-bar-group" title="${ym
+}: ${cnt.toLocaleString()
+} รายการ">
+          <span class="m-bar-val">${cnt.toLocaleString()
+}</span>
+          <div class="m-bar-col" data-bar-h="${barH
+}"></div>
+          <span class="m-bar-label">${escapeHtml(ym)
+}</span>
         </div>
       `;
     }).join("");
-    monthlyChart.querySelectorAll("[data-bar-h]").forEach(el => { el.style.height = `${el.dataset.barH}px`; });
+    monthlyChart.querySelectorAll("[data-bar-h]").forEach(el => { el.style.height = `${el.dataset.barH
+}px`; });
   }
 
-  // 5. ตรวจจับคอลัมน์ตัวเลขและคำนวณ Sum / Avg / Min / Max อัตโนมัติ
+
   const numericCols = [];
   sheetHeaders.forEach(col => {
-    // ข้ามคอลัมน์วันที่หรือรหัสใบงานที่มีขีด
+
     if (/(date|วันที่|กำหนด|no\.|id|serial|s\/n|เบอร์|โทร)/i.test(col)) return;
     const nums = [];
     scopedRows.forEach(r => {
@@ -2494,24 +2665,30 @@ function renderSummaryView() {
     }
   });
 
-  document.getElementById("sumNumericCountBadge").textContent = `${numericCols.length} Numeric Cols`;
+  document.getElementById("sumNumericCountBadge").textContent = `${numericCols.length
+} Numeric Cols`;
   if (numericCols.length === 0) {
     numericList.innerHTML = `<div class="u-empty-note-md">ไม่พบคอลัมน์ตัวเลขล้วนสำหรับคำนวณผลรวม (แสดงสถิติจำนวนนับในตารางด้านล่างแทน)</div>`;
   } else {
     numericList.innerHTML = numericCols.map(item => `
       <div class="num-stat-row">
-        <span class="num-stat-col-name">${escapeHtml(item.col)}</span>
+        <span class="num-stat-col-name">${escapeHtml(item.col)
+}</span>
         <div class="num-stat-pills">
-          <span class="num-pill">Sum: <strong>${item.sum.toLocaleString(undefined, { maximumFractionDigits: 2 })}</strong></span>
-          <span class="num-pill">Avg: <strong>${item.avg.toLocaleString(undefined, { maximumFractionDigits: 2 })}</strong></span>
-          <span class="num-pill">Min: <strong>${item.min.toLocaleString()}</strong></span>
-          <span class="num-pill">Max: <strong>${item.max.toLocaleString()}</strong></span>
+          <span class="num-pill">Sum: <strong>${item.sum.toLocaleString(undefined, { maximumFractionDigits: 2 })
+}</strong></span>
+          <span class="num-pill">Avg: <strong>${item.avg.toLocaleString(undefined, { maximumFractionDigits: 2 })
+}</strong></span>
+          <span class="num-pill">Min: <strong>${item.min.toLocaleString()
+}</strong></span>
+          <span class="num-pill">Max: <strong>${item.max.toLocaleString()
+}</strong></span>
         </div>
       </div>
     `).join("");
   }
 
-  // 6. วาดตารางอันดับ Top Breakdown ทั้ง 2 คอลัมน์ (คลิกเพื่อกรองตารางจริงได้ทันที)
+
   const renderRankContainer = (containerEl, rankEntries, colName) => {
     containerEl.innerHTML = "";
     if (rankEntries.length === 0) {
@@ -2524,21 +2701,28 @@ function renderSummaryView() {
       const barWidth = Math.max(4, Math.round((cnt / maxCnt) * 100));
       const rowDiv = document.createElement("div");
       rowDiv.className = "rank-row-item";
-      rowDiv.title = `คลิกเพื่อกรองตารางเฉพาะ "${val}"`;
+      rowDiv.title = `คลิกเพื่อกรองตารางเฉพาะ "${val
+}"`;
       rowDiv.innerHTML = `
         <div class="rank-row-top">
           <div class="rank-name-wrap">
-            <span class="rank-num">${idx + 1}</span>
-            <span class="rank-title">${escapeHtml(val)}</span>
+            <span class="rank-num">${idx + 1
+}</span>
+            <span class="rank-title">${escapeHtml(val)
+}</span>
           </div>
-          <span class="rank-count-meta">${cnt.toLocaleString()} (${pctOfTotal}%)</span>
+          <span class="rank-count-meta">${cnt.toLocaleString()
+} (${pctOfTotal
+}%)</span>
         </div>
         <div class="rank-bar-track">
-          <div class="rank-bar-fill" data-bar-w="${barWidth}"></div>
+          <div class="rank-bar-fill" data-bar-w="${barWidth
+}"></div>
         </div>
       `;
       const fillEl = rowDiv.querySelector("[data-bar-w]");
-      if (fillEl) fillEl.style.width = `${fillEl.dataset.barW}%`;
+      if (fillEl) fillEl.style.width = `${fillEl.dataset.barW
+}%`;
       rowDiv.addEventListener("click", () => {
         selectedGroupCol = colName;
         activeCardFilter = { col: colName, val };
@@ -2551,18 +2735,24 @@ function renderSummaryView() {
         renderAnalytics();
         renderTable();
         document.getElementById("mainJobTableSection").scrollIntoView({ behavior: "smooth" });
-        showToast(`กรองตารางเฉพาะ "${val}" (${cnt.toLocaleString()} รายการ) แล้ว`);
+        showToast(`กรองตารางเฉพาะ "${val
+}" (${cnt.toLocaleString()
+} รายการ) แล้ว`);
       });
       containerEl.appendChild(rowDiv);
     });
   };
 
-  document.getElementById("sumPrimaryRankTitle").textContent = `สรุปตาม "${sumPrimaryCol}" (Top 15)`;
-  document.getElementById("sumPrimaryUniqueBadge").textContent = `${pRank.length.toLocaleString()} รายการไม่ซ้ำ`;
+  document.getElementById("sumPrimaryRankTitle").textContent = `สรุปตาม "${sumPrimaryCol
+}" (Top 15)`;
+  document.getElementById("sumPrimaryUniqueBadge").textContent = `${pRank.length.toLocaleString()
+} รายการไม่ซ้ำ`;
   renderRankContainer(pRankList, pRank, sumPrimaryCol);
 
-  document.getElementById("sumSecondaryRankTitle").textContent = `สรุปตาม "${sumSecondaryCol}" (Top 15)`;
-  document.getElementById("sumSecondaryUniqueBadge").textContent = `${sRank.length.toLocaleString()} รายการไม่ซ้ำ`;
+  document.getElementById("sumSecondaryRankTitle").textContent = `สรุปตาม "${sumSecondaryCol
+}" (Top 15)`;
+  document.getElementById("sumSecondaryUniqueBadge").textContent = `${sRank.length.toLocaleString()
+} รายการไม่ซ้ำ`;
   renderRankContainer(sRankList, sRank, sumSecondaryCol);
 }
 
@@ -2602,7 +2792,7 @@ function getFilteredAndSortedRows() {
       return sortState.direction === "asc" ? cmp : -cmp;
     });
   } else {
-    // ค่าเริ่มต้น: เรียงแถวล่างสุดของ Sheet (ข้อมูลล่าสุด) ขึ้นแสดงด้านบนสุด
+
     filtered.reverse();
   }
 
@@ -2615,7 +2805,8 @@ function getBadgeToneClass(val) {
   for (let i = 0; i < str.length; i++) {
     hash = str.charCodeAt(i) + ((hash << 5) - hash);
   }
-  return `badge-tone-${Math.abs(hash) % 5}`;
+  return `badge-tone-${Math.abs(hash) % 5
+}`;
 }
 
 function renderTable() {
@@ -2635,10 +2826,18 @@ function renderTable() {
   const pageRows = filtered.slice(startIdx, endIdx);
 
   const effLimit = getEffectiveCutoff();
-  const scopeNote = (effLimit > 0 && rowsData.length > effLimit) ? ` (Row 1–${effLimit.toLocaleString()})` : "";
+  const scopeNote = (effLimit > 0 && rowsData.length > effLimit) ? ` (Row 1–${effLimit.toLocaleString()
+})` : "";
   document.getElementById("filteredCountBadge").textContent = totalFiltered > 0
-    ? `Page ${currentPage}/${totalPages} (${startIdx + 1}–${endIdx} of ${totalFiltered}${scopeNote})`
-    : `Showing 0 of ${getScopedRows().length} rows`;
+    ? `Page ${currentPage
+}/${totalPages
+} (${startIdx + 1
+}–${endIdx
+} of ${totalFiltered
+}${scopeNote
+})`
+    : `Showing 0 of ${getScopedRows().length
+} rows`;
 
   const filterChip = document.getElementById("activeFilterChip");
   if (filterChip) {
@@ -2646,7 +2845,9 @@ function renderTable() {
       filterChip.style.display = "inline-flex";
       filterChip.textContent = activeCardFilter.col === URGENT_CARD_COL
         ? "เฉพาะงานด่วน (สีแดง) ×"
-        : `${activeCardFilter.col}: ${activeCardFilter.val} ×`;
+        : `${activeCardFilter.col
+}: ${activeCardFilter.val
+} ×`;
     } else {
       filterChip.style.display = "none";
     }
@@ -2665,7 +2866,8 @@ function renderTable() {
       <tr>
         <td class="empty-row">
           <div class="empty-connect-box">
-            <p>${!hasSource ? "ยังไม่ได้เชื่อมต่อฐานข้อมูล Google Sheet (รองรับทุกตาราง ไม่จำกัดจำนวนคอลัมน์และแถว)" : "กำลังดึงโครงสร้างคอลัมน์และข้อมูลจาก Google Sheet..."}</p>
+            <p>${!hasSource ? "ยังไม่ได้เชื่อมต่อฐานข้อมูล Google Sheet (รองรับทุกตาราง ไม่จำกัดจำนวนคอลัมน์และแถว)" : "กำลังดึงโครงสร้างคอลัมน์และข้อมูลจาก Google Sheet..."
+}</p>
             <button type="button" class="cta-dark-pill" id="inlineConnectBtn">เชื่อมต่อ Google Sheet</button>
           </div>
         </td>
@@ -2698,16 +2900,20 @@ function renderTable() {
 
   const activeCols = visibleTableHeaders.length > 0 ? visibleTableHeaders : sheetHeaders;
   const badgeEl = document.getElementById("visibleColsCountBadge");
-  if (badgeEl) badgeEl.textContent = `${activeCols.length}/${sheetHeaders.length}`;
+  if (badgeEl) badgeEl.textContent = `${activeCols.length
+}/${sheetHeaders.length
+}`;
 
-  // สร้างหัวตาราง (<thead>) ตามคอลัมน์ที่ผู้ใช้เลือกให้แสดง
+
   const headerTr = document.createElement("tr");
   activeCols.forEach(colName => {
     const th = document.createElement("th");
     const isSorted = sortState.column === colName;
     th.className = isSorted ? "sortable active-sort" : "sortable";
     const ind = isSorted ? (sortState.direction === "asc" ? "↑" : "↓") : "↕";
-    th.innerHTML = `${escapeHtml(colName)} <span class="sort-ind">${ind}</span>`;
+    th.innerHTML = `${escapeHtml(colName)
+} <span class="sort-ind">${ind
+}</span>`;
     th.addEventListener("click", () => {
       if (sortState.column === colName) {
         sortState.direction = sortState.direction === "asc" ? "desc" : "asc";
@@ -2732,7 +2938,9 @@ function renderTable() {
     if (paginationBar) paginationBar.style.display = "none";
     if (topSliderWrap) topSliderWrap.style.display = "none";
     const colSpan = activeCols.length + (canEditRows ? 1 : 0);
-    tbody.innerHTML = `<tr><td colspan="${colSpan}" class="empty-row">${rowsData.length === 0 ? "ยังไม่มีแถวข้อมูลในชีตนี้" : "ไม่พบข้อมูลที่ตรงกับเงื่อนไขการค้นหา"}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="${colSpan
+}" class="empty-row">${rowsData.length === 0 ? "ยังไม่มีแถวข้อมูลในชีตนี้" : "ไม่พบข้อมูลที่ตรงกับเงื่อนไขการค้นหา"
+}</td></tr>`;
     return;
   }
 
@@ -2769,9 +2977,13 @@ function renderTable() {
         const toneClass = getBadgeToneClass(cellVal);
         if (canEditRows) {
           const sel = document.createElement("select");
-          sel.className = `inline-cell-select ${toneClass}`;
+          sel.className = `inline-cell-select ${toneClass
+}`;
           sel.innerHTML = groupOptions.map(opt =>
-            `<option value="${escapeHtml(opt)}" ${opt === cellVal ? "selected" : ""}>${escapeHtml(opt)}</option>`
+            `<option value="${escapeHtml(opt)
+}" ${opt === cellVal ? "selected" : ""
+}>${escapeHtml(opt)
+}</option>`
           ).join("");
           sel.addEventListener("change", async (e) => {
             const newVal = e.target.value;
@@ -2786,10 +2998,13 @@ function renderTable() {
           });
           td.appendChild(sel);
         } else {
-          td.innerHTML = `<span class="status-readonly-badge ${toneClass}">${escapeHtml(cellVal || "-")}</span>`;
+          td.innerHTML = `<span class="status-readonly-badge ${toneClass
+}">${escapeHtml(cellVal || "-")
+}</span>`;
         }
       } else if (rowUrgent && isUrgentCellDisplay(col, cellVal)) {
-        td.innerHTML = `<span class="urgent-cell-pill">${escapeHtml(cellVal)}</span>`;
+        td.innerHTML = `<span class="urgent-cell-pill">${escapeHtml(cellVal)
+}</span>`;
       } else {
         td.textContent = cellVal;
       }
@@ -2838,7 +3053,8 @@ function syncTopTableSlider() {
 
     if (isConnected && rowsData.length > 0 && tableWidth > containerWidth + 4) {
       wrap.style.display = "flex";
-      spacer.style.width = `${tableWidth}px`;
+      spacer.style.width = `${tableWidth
+}px`;
       topScroll.scrollLeft = mainScroll.scrollLeft;
     } else {
       wrap.style.display = "none";
@@ -2858,7 +3074,12 @@ function renderPaginationControls(totalFiltered, totalPages, startIdx, endIdx) {
   if (!bar || !infoEl || !numbersWrap) return;
 
   bar.style.display = "flex";
-  infoEl.textContent = `แสดงแถวที่ ${startIdx + 1} - ${endIdx} จากทั้งหมด ${totalFiltered.toLocaleString()} รายการ (หน้า ${currentPage} / ${totalPages})`;
+  infoEl.textContent = `แสดงแถวที่ ${startIdx + 1
+} - ${endIdx
+} จากทั้งหมด ${totalFiltered.toLocaleString()
+} รายการ (หน้า ${currentPage
+} / ${totalPages
+})`;
 
   firstBtn.disabled = currentPage <= 1;
   prevBtn.disabled = currentPage <= 1;
@@ -2884,7 +3105,8 @@ function renderPaginationControls(totalFiltered, totalPages, startIdx, endIdx) {
     } else {
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = `page-btn ${item === currentPage ? "active" : ""}`;
+      btn.className = `page-btn ${item === currentPage ? "active" : ""
+}`;
       btn.textContent = item;
       btn.addEventListener("click", () => {
         currentPage = item;
@@ -2900,10 +3122,13 @@ function deduplicateHeaders(rawHeaders) {
   const seen = {};
   return rawHeaders.map((h, idx) => {
     let clean = String(h || "").replace(/\s+/g, " ").trim();
-    if (!clean) clean = `Column_${idx + 1}`;
+    if (!clean) clean = `Column_${idx + 1
+}`;
     if (seen[clean]) {
       seen[clean] += 1;
-      clean = `${clean}_${seen[clean]}`;
+      clean = `${clean
+}_${seen[clean]
+}`;
     } else {
       seen[clean] = 1;
     }
@@ -2921,12 +3146,15 @@ function formatGvizCellValue(cell) {
     const y = dateMatch[1];
     const m = String(Number(dateMatch[2]) + 1).padStart(2, "0");
     const d = String(Number(dateMatch[3])).padStart(2, "0");
-    return `${y}-${m}-${d}`;
+    return `${y
+}-${m
+}-${d
+}`;
   }
   return rawStr;
 }
 
-// แปลงผลลัพธ์ CSV กรณีใช้ลิงก์ Publish to the web (/spreadsheets/d/e/.../pub?output=csv)
+
 function parseCsvResponse(csvText) {
   const cleanText = String(csvText || "").replace(/^\uFEFF/, "");
   const rows = [];
@@ -2982,7 +3210,7 @@ function parseCsvResponse(csvText) {
   return { headers, data: parsedRows };
 }
 
-// แปลงผลลัพธ์จาก Google Visualization API (gviz) กรณีใช้ลิงก์ Google Sheet โดยตรง
+
 function parseGvizResponse(rawText) {
   const match = rawText.match(/google\.visualization\.Query\.setResponse\(([\s\S]+)\);?\s*$/);
   if (!match) throw new Error("ไม่สามารถอ่าน Google Sheet ได้ (ตรวจสอบว่าเปิดแชร์สิทธิ์เป็น Anyone with the link แล้ว)");
@@ -2995,7 +3223,7 @@ function parseGvizResponse(rawText) {
   const cols = table.cols || [];
   const rows = table.rows || [];
 
-  // เช็คว่าแถวแรกเป็น header หรือ cols มี label อยู่แล้ว
+
   let rawHeaders = cols.map(c => String(c.label || "").trim());
   let startRowIdx = 0;
 
@@ -3004,7 +3232,7 @@ function parseGvizResponse(rawText) {
     startRowIdx = 1;
   }
 
-  // ตัดคอลัมน์ว่างส่วนเกินท้ายตารางที่ไม่มีทั้งชื่อหัวคอลัมน์และไม่มีข้อมูลในทุกแถวออก
+
   let effectiveColCount = rawHeaders.length;
   while (effectiveColCount > 0 && rawHeaders[effectiveColCount - 1] === "") {
     const colIdx = effectiveColCount - 1;
@@ -3041,14 +3269,17 @@ function updateTabSelectorUI() {
   if (availableTabs.length > 1) {
     tabSelect.style.display = "inline-block";
     tabSelect.innerHTML = availableTabs.map(t =>
-      `<option value="${escapeHtml(t)}" ${t === activeTabName ? "selected" : ""}>Tab: ${escapeHtml(t)}</option>`
+      `<option value="${escapeHtml(t)
+}" ${t === activeTabName ? "selected" : ""
+}>Tab: ${escapeHtml(t)
+}</option>`
     ).join("");
   } else {
     tabSelect.style.display = "none";
   }
 }
 
-// ดึงข้อมูลจาก Google Sheet (ผ่าน Netlify Server Proxy เมื่อออนไลน์ หรือ Direct Fallback)
+
 let lastSharedUpdatedAt = "";
 
 function getCurrentViewConfigSnapshot() {
@@ -3202,8 +3433,10 @@ async function fetchFromSheetInner(force = false) {
     updateConnectionState("Syncing...", "syncing");
 
     if (useServerProxy) {
-      const tabQuery = activeTabName ? `?sheet=${encodeURIComponent(activeTabName)}` : "";
-      const { ok, status, data: json } = await callServerJson(`/api/sheets${tabQuery}`, "GET");
+      const tabQuery = activeTabName ? `?sheet=${encodeURIComponent(activeTabName)
+}` : "";
+      const { ok, status, data: json } = await callServerJson(`/api/sheets${tabQuery
+}`, "GET");
       if (status === 401) {
         serverAuthenticated = false;
         isAdminMode = false;
@@ -3243,8 +3476,13 @@ async function fetchFromSheetInner(force = false) {
     } else if (target.mode === "apps_script") {
       connectionMode = "apps_script";
       const sep = target.execUrl.includes("?") ? "&" : "?";
-      const tabParam = target.tabName ? `&sheet=${encodeURIComponent(target.tabName)}` : "";
-      const url = `${target.execUrl}${sep}t=${Date.now()}${tabParam}`;
+      const tabParam = target.tabName ? `&sheet=${encodeURIComponent(target.tabName)
+}` : "";
+      const url = `${target.execUrl
+}${sep
+}t=${Date.now()
+}${tabParam
+}`;
 
       const res = await fetch(url, { redirect: "follow" });
       const json = await res.json();
@@ -3260,11 +3498,15 @@ async function fetchFromSheetInner(force = false) {
       }
     } else if (target.mode === "public_gviz") {
       connectionMode = "public_gviz";
-      let gvizUrl = `https://docs.google.com/spreadsheets/d/${target.spreadsheetId}/gviz/tq?tqx=out:json&t=${Date.now()}`;
+      let gvizUrl = `https://docs.google.com/spreadsheets/d/${target.spreadsheetId
+}/gviz/tq?tqx=out:json&t=${Date.now()
+}`;
       if (target.tabName) {
-        gvizUrl += `&sheet=${encodeURIComponent(target.tabName)}`;
+        gvizUrl += `&sheet=${encodeURIComponent(target.tabName)
+}`;
       } else if (target.gid) {
-        gvizUrl += `&gid=${encodeURIComponent(target.gid)}`;
+        gvizUrl += `&gid=${encodeURIComponent(target.gid)
+}`;
       }
 
       const res = await fetch(gvizUrl);
@@ -3273,11 +3515,12 @@ async function fetchFromSheetInner(force = false) {
       sheetHeaders = parsed.headers;
       rowsData = parsed.data;
       availableTabs = target.tabName ? [target.tabName] : [];
-    } else if (target.mode === "public_csv") {
+} else if (target.mode === "public_csv") {
       connectionMode = "public_csv";
-      let csvUrl = `https://docs.google.com/spreadsheets/d/e/${target.pubId}/pub?output=csv&t=${Date.now()}`;
+      let csvUrl = `https:
       if (target.gid) {
-        csvUrl += `&gid=${encodeURIComponent(target.gid)}`;
+        csvUrl += `&gid=${encodeURIComponent(target.gid)
+}`;
       }
       const res = await fetch(csvUrl);
       const text = await res.text();
@@ -3295,14 +3538,16 @@ async function fetchFromSheetInner(force = false) {
     }
     if (activeTabName) {
       document.getElementById("brandSheetTitle").textContent = activeTabName;
-      document.getElementById("directoryTitle").textContent = `${activeTabName} directory`;
+      document.getElementById("directoryTitle").textContent = `${activeTabName
+} directory`;
     } else {
       document.getElementById("brandSheetTitle").textContent = "TMC Calibration";
       document.getElementById("directoryTitle").textContent = "Sheet data directory";
     }
 
     const timeStr = new Date().toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" });
-    updateConnectionState(`Synced ${timeStr}`, "online");
+    updateConnectionState(`Synced ${timeStr
+}`, "online");
     updateTabSelectorUI();
     visibleTableHeaders = loadVisibleHeaders(activeTabName || "default", sheetHeaders);
     detectBestGroupingColumns();
@@ -3312,7 +3557,7 @@ async function fetchFromSheetInner(force = false) {
   } catch (err) {
     console.error("ดึงข้อมูลจาก Google Sheet ไม่สำเร็จ:", err);
     const detail = err && err.message && err.message !== "Failed to fetch" ? err.message : "";
-    // ถ้าเคยมีข้อมูลอยู่แล้ว (เช่น Poll รอบถัดไปล้มเหลวชั่วคราว) ให้คงข้อมูลเดิมไว้ ไม่ล้างตาราง
+
     if (isConnected && rowsData.length > 0 && !force) {
       updateConnectionState("Sync delayed (retrying)", "offline");
       return;
@@ -3323,7 +3568,8 @@ async function fetchFromSheetInner(force = false) {
     updateConnectionState("Connection failed", "offline");
     renderAnalytics();
     renderTable();
-    showToast(detail ? `เชื่อมต่อไม่สำเร็จ: ${detail}` : "เชื่อมต่อไม่สำเร็จ: กรุณาตรวจสอบลิงก์ สิทธิ์การแชร์ (Anyone with the link) หรือ API Token");
+    showToast(detail ? `เชื่อมต่อไม่สำเร็จ: ${detail
+}` : "เชื่อมต่อไม่สำเร็จ: กรุณาตรวจสอบลิงก์ สิทธิ์การแชร์ (Anyone with the link) หรือ API Token");
   }
 }
 
@@ -3370,7 +3616,8 @@ async function syncChangeToSheet(action, payload) {
 
     if (ok) {
       const timeStr = new Date().toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" });
-      updateConnectionState(`Synced ${timeStr}`, "online");
+      updateConnectionState(`Synced ${timeStr
+}`, "online");
       showToast("บันทึกข้อมูลลง Google Sheet เรียบร้อยแล้ว");
       setTimeout(() => {
         isSavingToSheet = false;
@@ -3387,7 +3634,7 @@ async function syncChangeToSheet(action, payload) {
   }
 }
 
-// สร้างฟอร์มเพิ่ม/แก้ไขอัตโนมัติตามชื่อคอลัมน์จริงใน Google Sheet!
+
 function openDynamicRowModal(rowObj = null) {
   if (!isAdminMode) {
     showToast("กรุณาเข้าสู่โหมด Admin ก่อนเพิ่มหรือแก้ไขข้อมูล");
@@ -3405,7 +3652,9 @@ function openDynamicRowModal(rowObj = null) {
 
   editingRowObj = rowObj;
   title.textContent = rowObj
-    ? `แก้ไขข้อมูล (${rowObj[sheetHeaders[0]] || `แถวที่ ${rowObj._rowIndex}`})`
+    ? `แก้ไขข้อมูล (${rowObj[sheetHeaders[0]] || `แถวที่ ${rowObj._rowIndex
+}`
+})`
     : "เพิ่มแถวข้อมูลใหม่ลง Google Sheet";
 
   sheetHeaders.forEach((col, idx) => {
@@ -3414,15 +3663,18 @@ function openDynamicRowModal(rowObj = null) {
 
     const label = document.createElement("label");
     label.textContent = col;
-    label.htmlFor = `dynField_${idx}`;
+    label.htmlFor = `dynField_${idx
+}`;
 
     const isDateCol = /(date|วันที่|กำหนด)/i.test(col);
     const input = document.createElement("input");
-    input.id = `dynField_${idx}`;
+    input.id = `dynField_${idx
+}`;
     input.name = col;
     input.className = "clean-input";
     input.type = isDateCol ? "date" : "text";
-    input.placeholder = `กรอก ${col}`;
+    input.placeholder = `กรอก ${col
+}`;
     if (rowObj) {
       input.value = rowObj[col] ?? "";
     }
@@ -3438,7 +3690,8 @@ function openDynamicRowModal(rowObj = null) {
 function openDeleteConfirmModal(rowObj) {
   if (!isAdminMode || connectionMode !== "apps_script") return;
   pendingDeleteRowObj = rowObj;
-  const label = rowObj[sheetHeaders[0]] || `แถวที่ ${rowObj._rowIndex}`;
+  const label = rowObj[sheetHeaders[0]] || `แถวที่ ${rowObj._rowIndex
+}`;
   document.getElementById("deleteTargetJobNo").textContent = label;
   document.getElementById("deleteConfirmModal").classList.add("open");
 }
@@ -3455,16 +3708,19 @@ function exportFilteredToCSV() {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `${activeTabName || "GoogleSheet"}_Export.csv`;
+  a.download = `${activeTabName || "GoogleSheet"
+}_Export.csv`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
-  showToast(`ส่งออกข้อมูล ${rows.length} แถว (${sheetHeaders.length} คอลัมน์) เป็น CSV แล้ว`);
+  showToast(`ส่งออกข้อมูล ${rows.length
+} แถว (${sheetHeaders.length
+} คอลัมน์) เป็น CSV แล้ว`);
 }
 
 document.addEventListener("DOMContentLoaded", () => {
-  // Smooth Intro Splash & Dashboard Rise-Up Controller
+
   const splashEl = document.getElementById("introSplash");
   const appShellEl = document.getElementById("appShell");
   const progressBarEl = document.getElementById("introProgressBar");
@@ -3505,7 +3761,7 @@ document.addEventListener("DOMContentLoaded", () => {
     appShellEl.classList.add("intro-revealed");
   }
 
-  // Activity tracker for 15-minute automatic session lock
+
   const markUserActivity = () => { lastActivityTime = Date.now(); };
   ["pointerdown", "keydown", "scroll", "mousemove"].forEach(ev => {
     document.addEventListener(ev, markUserActivity, { passive: true });
@@ -3575,7 +3831,7 @@ document.addEventListener("DOMContentLoaded", () => {
       applySharedViewConfigFromServer(authData.sharedViewConfig, false);
     }
 
-    // One-time automatic migration of browser-saved sheet URL into encrypted server storage
+
     if (!serverHasSheet && connectionSource) {
       const mig = await callServerJson("/api/sheets", "POST", {
         action: "saveConnection",
@@ -3600,7 +3856,7 @@ document.addEventListener("DOMContentLoaded", () => {
     startPollingSheetIfReady();
   };
 
-  // Initialize Server-Enforced Auth (with seamless offline fallback for local file:// preview)
+
   (async () => {
     if (!connectionSource && safeGetLocal("GSHEET_API_URL")) {
       connectionSource = safeGetLocal("GSHEET_API_URL");
@@ -3634,7 +3890,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     } catch (_) {}
 
-    // Offline / static fallback
+
     await ensureDefaultGatePasswordHash();
     sync2faStatusUI();
     if (!isGateAuthenticated()) {
@@ -3643,18 +3899,19 @@ document.addEventListener("DOMContentLoaded", () => {
     startPollingSheetIfReady();
   })();
 
-  // Live 30s TOTP countdown badge updater (never exposes the 6-digit OTP on screen)
+
   const refreshTotpTimers = () => {
     const secLeft = 30 - (Math.floor(Date.now() / 1000) % 30);
     ["otpCountdownBadge", "enrollCountdownBadge", "totpPreviewSec"].forEach(id => {
       const el = document.getElementById(id);
-      if (el) el.textContent = `${secLeft}s`;
+      if (el) el.textContent = `${secLeft
+}s`;
     });
   };
   refreshTotpTimers();
   setInterval(refreshTotpTimers, 1000);
 
-  // Password visibility toggle button on Step 1 Login Gate
+
   const toggleGatePassBtn = document.getElementById("toggleGatePassBtn");
   if (toggleGatePassBtn) {
     toggleGatePassBtn.addEventListener("click", () => {
@@ -3664,7 +3921,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  // STEP 1 Submit: Verify Password -> Advance to Step 2 (iPhone / Authenticator OTP screen)
+
   document.getElementById("gateStep1Form").addEventListener("submit", async (e) => {
     e.preventDefault();
     const errEl = document.getElementById("gateStep1Error");
@@ -3672,7 +3929,8 @@ document.addEventListener("DOMContentLoaded", () => {
     if (Date.now() < loginLockoutUntil) {
       const waitSec = Math.ceil((loginLockoutUntil - Date.now()) / 1000);
       if (errEl) {
-        errEl.textContent = `กรอกผิดเกินกำหนด กรุณารอ ${waitSec} วินาทีแล้วลองใหม่อีกครั้ง`;
+        errEl.textContent = `กรอกผิดเกินกำหนด กรุณารอ ${waitSec
+} วินาทีแล้วลองใหม่อีกครั้ง`;
         errEl.style.display = "block";
       }
       return;
@@ -3734,7 +3992,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
-  // Step 2A QR Code Drawer for adding a new phone / rotating secret after Step 1 password succeeds
+
   let step2ActiveQrSecret = "";
   let step2RotatingKey = false;
 
@@ -3747,7 +4005,8 @@ document.addEventListener("DOMContentLoaded", () => {
     if (Date.now() < loginLockoutUntil) {
       const waitSec = Math.ceil((loginLockoutUntil - Date.now()) / 1000);
       if (errEl) {
-        errEl.textContent = `กรอกผิดเกินกำหนด กรุณารอ ${waitSec} วินาทีแล้วลองใหม่อีกครั้ง`;
+        errEl.textContent = `กรอกผิดเกินกำหนด กรุณารอ ${waitSec
+} วินาทีแล้วลองใหม่อีกครั้ง`;
         errEl.style.display = "block";
       }
       return;
@@ -3873,7 +4132,8 @@ document.addEventListener("DOMContentLoaded", () => {
       await navigator.clipboard.writeText(keyVal);
       showToast("คัดลอก Setup Key แล้ว นำไปวางในแอป Passwords บน iPhone ได้เลย");
     } catch (_) {
-      showToast(`Setup Key: ${keyVal}`);
+      showToast(`Setup Key: ${keyVal
+}`);
     }
   });
 
@@ -3912,14 +4172,15 @@ document.addEventListener("DOMContentLoaded", () => {
     await updateStep2VerifyForm();
   });
 
-  // STEP 2B Submit: First-Time 2FA Enrollment right after Step 1 Password
+
   document.getElementById("copyFirstEnrollKeyBtn").addEventListener("click", async () => {
     if (!firstTimeEnrollSecret) return;
     try {
       await navigator.clipboard.writeText(firstTimeEnrollSecret);
       showToast("คัดลอก Setup Key แล้ว นำไปวางในแอป Passwords บน iPhone ได้เลย");
     } catch (_) {
-      showToast(`Setup Key: ${firstTimeEnrollSecret}`);
+      showToast(`Setup Key: ${firstTimeEnrollSecret
+}`);
     }
   });
 
@@ -4006,7 +4267,8 @@ document.addEventListener("DOMContentLoaded", () => {
     const fb = document.getElementById("totpSetupFeedback");
     if (!fb) return;
     fb.textContent = msg;
-    fb.className = `modal-feedback ${type}`;
+    fb.className = `modal-feedback ${type
+}`;
     fb.style.display = "block";
   };
 
@@ -4056,7 +4318,8 @@ document.addEventListener("DOMContentLoaded", () => {
       await navigator.clipboard.writeText(pendingTotpCandidateSecret);
       showToast("คัดลอก Setup Key แล้ว นำไปวางในแอป Passwords บน iPhone ได้เลย");
     } catch (_) {
-      showToast(`Setup Key: ${pendingTotpCandidateSecret}`);
+      showToast(`Setup Key: ${pendingTotpCandidateSecret
+}`);
     }
   });
 
@@ -4145,7 +4408,8 @@ document.addEventListener("DOMContentLoaded", () => {
     const fb = document.getElementById("changeGatePassFeedback");
     if (!fb) return;
     fb.textContent = msg;
-    fb.className = `modal-feedback ${type}`;
+    fb.className = `modal-feedback ${type
+}`;
     fb.style.display = "block";
   };
 
@@ -4219,14 +4483,15 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   const dateLabel = new Date().toLocaleDateString("th-TH", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
-  document.getElementById("currentDateEyebrow").textContent = `${dateLabel} • ซิงก์ข้อมูลจาก Google Sheet อัตโนมัติ`;
+  document.getElementById("currentDateEyebrow").textContent = `${dateLabel
+} • ซิงก์ข้อมูลจาก Google Sheet อัตโนมัติ`;
 
   applyRoleUI();
   applyDirectoryCollapseUI();
   renderAnalytics();
   renderTable();
 
-  // เลือกเปลี่ยน Tab ชีตย่อย
+
   document.getElementById("sheetTabSelect").addEventListener("change", (e) => {
     activeTabName = e.target.value;
     safeSetLocal("GSHEET_TAB_NAME", activeTabName);
@@ -4241,7 +4506,7 @@ document.addEventListener("DOMContentLoaded", () => {
     fetchFromSheet(true);
   });
 
-  // ระบบเปิด/ปิดเสียงแจ้งเตือนเมื่อมีบรรทัดใหม่ + โหมด Full Screen เฉพาะแถวการ์ดด้านบน
+
   const syncSoundToggleUI = () => {
     const btnMain = document.getElementById("soundToggleBtn");
     const lblMain = document.getElementById("soundToggleLabel");
@@ -4294,7 +4559,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  // โหมดขยายเฉพาะแถวการ์ดบน (Workload metrics + Active sheet coverage) เป็น Full Screen
+
   const topRowSection = document.getElementById("topMetricsRowSection");
   const toggleFsBtn = document.getElementById("toggleTopRowFullscreenBtn");
   const toggleFsLabel = document.getElementById("toggleTopRowFsLabel");
@@ -4372,7 +4637,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
 
-  // เลือกเปลี่ยนคอลัมน์หลักของการ์ดค่าเริ่มต้น
+
   document.getElementById("groupByColSelect").addEventListener("change", (e) => {
     selectedGroupCol = e.target.value;
     safeSetLocal("GSHEET_GROUP_COL", selectedGroupCol);
@@ -4397,7 +4662,7 @@ document.addEventListener("DOMContentLoaded", () => {
     renderTable();
   });
 
-  // ปุ่ม + เพิ่มการ์ดด่วนบนหัวการ์ด Workload metrics to watch
+
   const quickAddCardBtn = document.getElementById("quickAddCardBtn");
   if (quickAddCardBtn) {
     quickAddCardBtn.addEventListener("click", () => {
@@ -4420,11 +4685,12 @@ document.addEventListener("DOMContentLoaded", () => {
       customCardConfigs = currentResolved;
       saveCustomCardConfigs(activeTabName || "default", customCardConfigs);
       renderAnalytics();
-      showToast(newSlot.col === URGENT_CARD_COL ? "เพิ่มการ์ด 'งานด่วน (Urgent)' เรียบร้อยแล้ว" : `เพิ่มการ์ดใบที่ ${currentResolved.length + 1} เรียบร้อยแล้ว`);
+      showToast(newSlot.col === URGENT_CARD_COL ? "เพิ่มการ์ด 'งานด่วน (Urgent)' เรียบร้อยแล้ว" : `เพิ่มการ์ดใบที่ ${currentResolved.length + 1
+} เรียบร้อยแล้ว`);
     });
   }
 
-  // Modal กำหนดการ์ดแบบไม่จำกัดจำนวน + ตั้งค่าไฮไลต์แถวสีแดง "งานด่วน"
+
   let tempModalSlots = [];
   let tempModalUrgentRule = { col: "__AUTO__", val: "__AUTO__" };
 
@@ -4448,8 +4714,12 @@ document.addEventListener("DOMContentLoaded", () => {
       : "__AUTO__";
     tempModalUrgentRule.col = chosenCol;
 
-    uColSel.innerHTML = `<option value="__AUTO__" ${chosenCol === "__AUTO__" ? "selected" : ""}>ตรวจจับอัตโนมัติทุกคอลัมน์ (Auto)</option>` +
-      sheetHeaders.map(h => `<option value="${escapeHtml(h)}" ${h === chosenCol ? "selected" : ""}>คอลัมน์: ${escapeHtml(h)}</option>`).join("");
+    uColSel.innerHTML = `<option value="__AUTO__" ${chosenCol === "__AUTO__" ? "selected" : ""
+}>ตรวจจับอัตโนมัติทุกคอลัมน์ (Auto)</option>` +
+      sheetHeaders.map(h => `<option value="${escapeHtml(h)
+}" ${h === chosenCol ? "selected" : ""
+}>คอลัมน์: ${escapeHtml(h)
+}</option>`).join("");
 
     if (chosenCol === "__AUTO__") {
       tempModalUrgentRule.val = "__AUTO__";
@@ -4462,13 +4732,19 @@ document.addEventListener("DOMContentLoaded", () => {
         ? tempModalUrgentRule.val
         : "__AUTO__";
       tempModalUrgentRule.val = chosenVal;
-      uValSel.innerHTML = `<option value="__AUTO__" ${chosenVal === "__AUTO__" ? "selected" : ""}>ค่าที่ไม่ใช่ปกติ/ว่าง (ด่วน / ✓ / TRUE อัตโนมัติ)</option>` +
-        orderedValues.map(v => `<option value="${escapeHtml(v)}" ${v === chosenVal ? "selected" : ""}>เฉพาะค่า "${escapeHtml(v)}" (${counts[v] || 0} แถว)</option>`).join("");
+      uValSel.innerHTML = `<option value="__AUTO__" ${chosenVal === "__AUTO__" ? "selected" : ""
+}>ค่าที่ไม่ใช่ปกติ/ว่าง (ด่วน / ✓ / TRUE อัตโนมัติ)</option>` +
+        orderedValues.map(v => `<option value="${escapeHtml(v)
+}" ${v === chosenVal ? "selected" : ""
+}>เฉพาะค่า "${escapeHtml(v)
+}" (${counts[v] || 0
+} แถว)</option>`).join("");
     }
 
     if (previewEl) {
       const matched = countUrgentWithTempRule(scoped, tempModalUrgentRule);
-      previewEl.textContent = `พบ ${matched.toLocaleString()} แถวด่วน`;
+      previewEl.textContent = `พบ ${matched.toLocaleString()
+} แถวด่วน`;
     }
   };
 
@@ -4487,7 +4763,8 @@ document.addEventListener("DOMContentLoaded", () => {
       let valOptionsHtml = "";
       if (isUrgentSlot) {
         const uCnt = countUrgentWithTempRule(scoped, tempModalUrgentRule);
-        valOptionsHtml = `<option value="URGENT" selected>แถวงานด่วนสีแดงทั้งหมด (${uCnt.toLocaleString()} rows)</option>`;
+        valOptionsHtml = `<option value="URGENT" selected>แถวงานด่วนสีแดงทั้งหมด (${uCnt.toLocaleString()
+} rows)</option>`;
       } else {
         const colName = sheetHeaders.includes(slot.col) ? slot.col : selectedGroupCol;
         slot.col = colName;
@@ -4495,28 +4772,44 @@ document.addEventListener("DOMContentLoaded", () => {
         const chosenVal = (slot.val && orderedValues.includes(slot.val)) ? slot.val : (orderedValues[0] || "(ว่าง)");
         slot.val = chosenVal;
         valOptionsHtml = orderedValues.map(v =>
-          `<option value="${escapeHtml(v)}" ${v === chosenVal ? "selected" : ""}>${escapeHtml(v)} (${counts[v] || 0} rows)</option>`
+          `<option value="${escapeHtml(v)
+}" ${v === chosenVal ? "selected" : ""
+}>${escapeHtml(v)
+} (${counts[v] || 0
+} rows)</option>`
         ).join("");
       }
 
       const tagCls = isUrgentSlot ? "tag-urgent" : tagCycle[idx % tagCycle.length];
       box.innerHTML = `
         <div class="slot-config-title u-justify-between">
-          <span class="status-tag ${tagCls}">การ์ดช่องที่ ${idx + 2}${isUrgentSlot ? " (งานด่วน)" : ""}</span>
-          <button type="button" class="slot-remove-btn" data-del-idx="${idx}">ลบการ์ดนี้</button>
+          <span class="status-tag ${tagCls
+}">การ์ดช่องที่ ${idx + 2
+}${isUrgentSlot ? " (งานด่วน)" : ""
+}</span>
+          <button type="button" class="slot-remove-btn" data-del-idx="${idx
+}">ลบการ์ดนี้</button>
         </div>
         <div class="form-grid u-mb-0">
           <div class="form-group">
             <label>คอลัมน์ (Column)</label>
             <select class="clean-input modal-slot-col-sel">
-              <option value="${URGENT_CARD_COL}" ${isUrgentSlot ? "selected" : ""}>[ด่วน] งานด่วนทั้งหมด (Urgent Rows)</option>
-              ${sheetHeaders.map(h => `<option value="${escapeHtml(h)}" ${!isUrgentSlot && h === slot.col ? "selected" : ""}>${escapeHtml(h)}</option>`).join("")}
+              <option value="${URGENT_CARD_COL
+}" ${isUrgentSlot ? "selected" : ""
+}>[ด่วน] งานด่วนทั้งหมด (Urgent Rows)</option>
+              ${sheetHeaders.map(h => `<option value="${escapeHtml(h)
+}" ${!isUrgentSlot && h === slot.col ? "selected" : ""
+}>${escapeHtml(h)
+}</option>`).join("")
+}
             </select>
           </div>
           <div class="form-group">
             <label>ค่าที่ต้องการนับ (Value)</label>
-            <select class="clean-input modal-slot-val-sel" ${isUrgentSlot ? "disabled" : ""}>
-              ${valOptionsHtml}
+            <select class="clean-input modal-slot-val-sel" ${isUrgentSlot ? "disabled" : ""
+}>
+              ${valOptionsHtml
+}
             </select>
           </div>
         </div>
@@ -4558,7 +4851,8 @@ document.addEventListener("DOMContentLoaded", () => {
     const previewEl = document.getElementById("modalUrgentPreviewCount");
     if (previewEl) {
       const matched = countUrgentWithTempRule(getScopedRows(), tempModalUrgentRule);
-      previewEl.textContent = `พบ ${matched.toLocaleString()} แถวด่วน`;
+      previewEl.textContent = `พบ ${matched.toLocaleString()
+} แถวด่วน`;
     }
     renderModalDynamicSlots();
   });
@@ -4602,8 +4896,10 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   document.getElementById("resetCustomCardsBtn").addEventListener("click", () => {
-    safeRemoveLocal(`GSHEET_CARD_CONFIGS_V2_${activeTabName || "default"}`);
-    safeRemoveLocal(`GSHEET_URGENT_RULE_${activeTabName || "default"}`);
+    safeRemoveLocal(`GSHEET_CARD_CONFIGS_V2_${activeTabName || "default"
+}`);
+    safeRemoveLocal(`GSHEET_URGENT_RULE_${activeTabName || "default"
+}`);
     customCardConfigs = null;
     urgentRuleConfig = { col: "__AUTO__", val: "__AUTO__" };
     activeCardFilter = null;
@@ -4624,16 +4920,19 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("customizeCardsModal").classList.remove("open");
     renderAnalytics();
     renderTable();
-    showToast(`บันทึกการตั้งค่าการ์ด (${customCardConfigs.length + 1} ใบ) และแถวงานด่วนเรียบร้อยแล้ว`);
+    showToast(`บันทึกการตั้งค่าการ์ด (${customCardConfigs.length + 1
+} ใบ) และแถวงานด่วนเรียบร้อยแล้ว`);
   });
 
-  // Modal เลือกคอลัมน์ที่ต้องการแสดงในตาราง
+
   let tempSelectedCols = new Set();
 
   const updateColPickerHint = () => {
     const hint = document.getElementById("colPickerCountHint");
     if (hint) {
-      hint.textContent = `เลือกแสดง ${tempSelectedCols.size} จาก ${sheetHeaders.length} คอลัมน์ (ระบบจะจำค่าที่เลือกไว้ให้โดยอัตโนมัติ)`;
+      hint.textContent = `เลือกแสดง ${tempSelectedCols.size
+} จาก ${sheetHeaders.length
+} คอลัมน์ (ระบบจะจำค่าที่เลือกไว้ให้โดยอัตโนมัติ)`;
     }
   };
 
@@ -4647,10 +4946,15 @@ document.addEventListener("DOMContentLoaded", () => {
       if (q && !col.toLowerCase().includes(q)) return;
       const isChecked = tempSelectedCols.has(col);
       const label = document.createElement("label");
-      label.className = `col-check-item ${isChecked ? "checked" : ""}`;
+      label.className = `col-check-item ${isChecked ? "checked" : ""
+}`;
       label.innerHTML = `
-        <input type="checkbox" value="${escapeHtml(col)}" ${isChecked ? "checked" : ""}>
-        <span class="col-check-name" title="${escapeHtml(col)}">${escapeHtml(col)}</span>
+        <input type="checkbox" value="${escapeHtml(col)
+}" ${isChecked ? "checked" : ""
+}>
+        <span class="col-check-name" title="${escapeHtml(col)
+}">${escapeHtml(col)
+}</span>
       `;
       const cb = label.querySelector("input");
       cb.addEventListener("change", () => {
@@ -4702,15 +5006,16 @@ document.addEventListener("DOMContentLoaded", () => {
       showToast("กรุณาเลือกอย่างน้อย 1 คอลัมน์เพื่อแสดงในตาราง");
       return;
     }
-    // รักษาลำดับคอลัมน์ตามต้นฉบับใน Google Sheet
+
     visibleTableHeaders = sheetHeaders.filter(h => tempSelectedCols.has(h));
     saveVisibleHeaders(activeTabName || "default", visibleTableHeaders);
     document.getElementById("columnPickerModal").classList.remove("open");
     renderTable();
-    showToast(`อัปเดตตารางให้แสดง ${visibleTableHeaders.length} คอลัมน์แล้ว`);
+    showToast(`อัปเดตตารางให้แสดง ${visibleTableHeaders.length
+} คอลัมน์แล้ว`);
   });
 
-  // Toggle Directory Collapse/Expand
+
   document.getElementById("toggleDirectoryBtn").addEventListener("click", () => {
     isDirectoryExpanded = !isDirectoryExpanded;
     safeSetLocal("CALIB_DIR_EXPANDED", String(isDirectoryExpanded));
@@ -4812,7 +5117,7 @@ document.addEventListener("DOMContentLoaded", () => {
     showToast("บันทึกรหัสผ่าน Admin ใหม่เรียบร้อยแล้ว");
   });
 
-  // Navigation Tabs (Overview | Data Table | Summary)
+
   const switchMainView = (view) => {
     activeNavView = view;
     document.querySelectorAll(".nav-tab").forEach(t => {
@@ -4847,7 +5152,7 @@ document.addEventListener("DOMContentLoaded", () => {
     tab.addEventListener("click", () => switchMainView(tab.dataset.view));
   });
 
-  // Summary View Selectors & Export Summary CSV
+
   document.getElementById("sumPrimaryColSelect").addEventListener("change", (e) => {
     sumPrimaryCol = e.target.value;
     renderSummaryView();
@@ -4872,18 +5177,22 @@ document.addEventListener("DOMContentLoaded", () => {
     const sorted = Object.entries(map).sort((a, b) => b[1] - a[1]);
     const lines = [
       ["Rank", sumPrimaryCol, "Count", "Percentage"].map(escapeCsvCell).join(","),
-      ...sorted.map(([val, cnt], idx) => [String(idx + 1), val, String(cnt), `${((cnt / scopedRows.length) * 100).toFixed(2)}%`].map(escapeCsvCell).join(","))
+      ...sorted.map(([val, cnt], idx) => [String(idx + 1), val, String(cnt), `${((cnt / scopedRows.length) * 100).toFixed(2)
+}%`].map(escapeCsvCell).join(","))
     ];
     const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `Summary_${sumPrimaryCol}_${activeTabName || "Sheet"}.csv`;
+    a.download = `Summary_${sumPrimaryCol
+}_${activeTabName || "Sheet"
+}.csv`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-    showToast(`ส่งออกรายงานสรุปยอด "${sumPrimaryCol}" เป็นไฟล์ CSV แล้ว`);
+    showToast(`ส่งออกรายงานสรุปยอด "${sumPrimaryCol
+}" เป็นไฟล์ CSV แล้ว`);
   });
 
   document.getElementById("jumpToAllJobsBtn").addEventListener("click", () => {
@@ -4954,7 +5263,7 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("mainJobTableSection").scrollIntoView({ behavior: "smooth" });
   });
 
-  // Modals Backdrop & Escape
+
   document.querySelectorAll(".modal-backdrop").forEach(backdrop => {
     backdrop.addEventListener("click", (e) => {
       if (e.target === backdrop) backdrop.classList.remove("open");
@@ -4971,7 +5280,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
-  // Row 1..N Cutoff Control (เช่น กรอก 5000 = โชว์ Row 1 ถึง 5000 และเมื่อมีแถวแทรกเข้ามาเป็น 5001 จะขยับให้เห็น 5001 แต่ซ่อนแถวหลังจากนั้น)
+
   const rowLimitInput = document.getElementById("rowLimitInput");
   const clearRowLimitBtn = document.getElementById("clearRowLimitBtn");
 
@@ -5011,7 +5320,7 @@ document.addEventListener("DOMContentLoaded", () => {
     showToast("ยกเลิกการจำกัดเลข Row แล้ว");
   });
 
-  // Search & Filter
+
   const searchInput = document.getElementById("searchInput");
   const clearSearchBtn = document.getElementById("clearSearchBtn");
   searchInput.addEventListener("input", (e) => {
@@ -5057,7 +5366,7 @@ document.addEventListener("DOMContentLoaded", () => {
     renderTable();
   });
 
-  // Pagination Navigation Buttons (First / Prev / Next / Last)
+
   const goToPage = (targetPage) => {
     const filtered = getFilteredAndSortedRows();
     const totalPages = Math.max(1, Math.ceil(filtered.length / ROWS_PER_PAGE));
@@ -5075,7 +5384,7 @@ document.addEventListener("DOMContentLoaded", () => {
     goToPage(totalPages);
   });
 
-  // 2-Way Synchronized Top & Bottom Horizontal Scrollbars for Table
+
   const topScrollEl = document.getElementById("topTableScroll");
   const mainScrollEl = document.getElementById("mainTableScroll");
   let isSyncingScroll = false;
@@ -5126,7 +5435,7 @@ document.addEventListener("DOMContentLoaded", () => {
     showToast("รีเซ็ตตัวกรองทั้งหมดแล้ว");
   });
 
-  // Action Buttons
+
   document.getElementById("refreshNowBtn").addEventListener("click", () => fetchFromSheet(true));
   document.getElementById("overviewSyncBtn").addEventListener("click", () => fetchFromSheet(true));
   document.getElementById("openAddJobBtn").addEventListener("click", () => openDynamicRowModal(null));
@@ -5274,7 +5583,7 @@ document.addEventListener("DOMContentLoaded", () => {
     showToast("ยกเลิกการเชื่อมต่อและล้างข้อมูลแล้ว");
   });
 
-  // Dynamic Row Form Submit (Add or Edit)
+
   document.getElementById("closeJobModalBtn").addEventListener("click", () => {
     document.getElementById("jobFormModal").classList.remove("open");
   });
@@ -5286,7 +5595,8 @@ document.addEventListener("DOMContentLoaded", () => {
     e.preventDefault();
     const payload = {};
     sheetHeaders.forEach((col, idx) => {
-      const inp = document.getElementById(`dynField_${idx}`);
+      const inp = document.getElementById(`dynField_${idx
+}`);
       payload[col] = inp ? inp.value.trim() : "";
     });
 
@@ -5306,7 +5616,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
-  // Delete Row Confirm
+
   document.getElementById("closeDeleteModalBtn").addEventListener("click", () => {
     document.getElementById("deleteConfirmModal").classList.remove("open");
   });
