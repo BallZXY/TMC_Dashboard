@@ -1,0 +1,6 @@
+netlify
+Code.gs
+_headers
+netlify.toml
+*.md
+*.zip
