@@ -3107,7 +3107,7 @@ async function fetchFromSheetInner(force = false) {
 
     if (useServerProxy) {
       const tabQuery = activeTabName ? `?sheet=${encodeURIComponent(activeTabName)}` : "";
-      const { ok, status, data: json } = await callServerJson(`/.netlify/functions/sheets${tabQuery}`, "GET");
+      const { ok, status, data: json } = await callServerJson(`/api/sheets${tabQuery}`, "GET");
       if (status === 401) {
         serverAuthenticated = false;
         isAdminMode = false;
@@ -3242,7 +3242,7 @@ async function syncChangeToSheet(action, payload) {
   try {
     let ok = true;
     if (serverAuthAvailable && serverHasSheet) {
-      const { ok: httpOk, status, data: result } = await callServerJson("/.netlify/functions/sheets", "POST", {
+      const { ok: httpOk, status, data: result } = await callServerJson("/api/sheets", "POST", {
         action,
         sheetName: activeTabName,
         payload: sanitizedPayload
@@ -3411,7 +3411,7 @@ document.addEventListener("DOMContentLoaded", () => {
   });
   const performFullLogout = async (toastMsg) => {
     if (serverAuthAvailable) {
-      await callServerJson("/.netlify/functions/auth", "POST", { action: "logout" }).catch(() => {});
+      await callServerJson("/api/auth", "POST", { action: "logout" }).catch(() => {});
       serverAuthenticated = false;
     }
     safeRemoveSession(GATE_SESSION_KEY);
@@ -3473,7 +3473,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // One-time automatic migration of browser-saved sheet URL into encrypted server storage
     if (!serverHasSheet && connectionSource) {
-      const mig = await callServerJson("/.netlify/functions/sheets", "POST", {
+      const mig = await callServerJson("/api/sheets", "POST", {
         action: "saveConnection",
         sourceUrl: connectionSource,
         tabName: activeTabName
@@ -3502,7 +3502,7 @@ document.addEventListener("DOMContentLoaded", () => {
       connectionSource = safeGetLocal("GSHEET_API_URL");
     }
     try {
-      const probe = await callServerJson("/.netlify/functions/auth", "GET");
+      const probe = await callServerJson("/api/auth", "GET");
       if (probe.ok && probe.data && probe.data.ok === true) {
         serverAuthAvailable = true;
         purgeLegacyClientSecrets();
@@ -3574,7 +3574,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const passVal = document.getElementById("gatePasswordInput").value;
 
     if (serverAuthAvailable) {
-      const { ok, data } = await callServerJson("/.netlify/functions/auth", "POST", {
+      const { ok, data } = await callServerJson("/api/auth", "POST", {
         action: "step1",
         password: passVal
       });
@@ -3649,7 +3649,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const otpVal = document.getElementById("gateOtpInput").value.trim();
 
     if (serverAuthAvailable) {
-      const { ok, data } = await callServerJson("/.netlify/functions/auth", "POST", {
+      const { ok, data } = await callServerJson("/api/auth", "POST", {
         action: "step2_verify",
         otp: otpVal
       });
@@ -3717,7 +3717,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (willOpen) {
       step2RotatingKey = false;
       if (serverAuthAvailable) {
-        const { ok, data } = await callServerJson("/.netlify/functions/auth", "POST", {
+        const { ok, data } = await callServerJson("/api/auth", "POST", {
           action: "step2_qr",
           rotate: false
         });
@@ -3772,7 +3772,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   document.getElementById("rotateStep2KeyBtn").addEventListener("click", async () => {
     if (serverAuthAvailable) {
-      const { ok, data } = await callServerJson("/.netlify/functions/auth", "POST", {
+      const { ok, data } = await callServerJson("/api/auth", "POST", {
         action: "step2_qr",
         rotate: true
       });
@@ -3818,7 +3818,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   document.getElementById("regenFirstEnrollKeyBtn").addEventListener("click", async () => {
     if (serverAuthAvailable) {
-      const { ok, data } = await callServerJson("/.netlify/functions/auth", "POST", {
+      const { ok, data } = await callServerJson("/api/auth", "POST", {
         action: "step2_qr",
         rotate: true
       });
@@ -3853,7 +3853,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const otpVal = document.getElementById("firstEnrollOtpInput").value.trim();
 
     if (serverAuthAvailable) {
-      const { ok, data } = await callServerJson("/.netlify/functions/auth", "POST", {
+      const { ok, data } = await callServerJson("/api/auth", "POST", {
         action: "step2_verify",
         otp: otpVal
       });
@@ -3909,7 +3909,7 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
     if (serverAuthAvailable) {
-      const { ok, data } = await callServerJson("/.netlify/functions/auth", "POST", {
+      const { ok, data } = await callServerJson("/api/auth", "POST", {
         action: "admin_totp_prepare",
         regenerate: false
       });
@@ -3955,7 +3955,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   document.getElementById("regenTotpKeyBtn").addEventListener("click", async () => {
     if (serverAuthAvailable) {
-      const { ok, data } = await callServerJson("/.netlify/functions/auth", "POST", {
+      const { ok, data } = await callServerJson("/api/auth", "POST", {
         action: "admin_totp_prepare",
         regenerate: true
       });
@@ -3979,7 +3979,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const code = document.getElementById("confirmSetupOtpInput").value.trim();
 
     if (serverAuthAvailable) {
-      const { ok, data } = await callServerJson("/.netlify/functions/auth", "POST", {
+      const { ok, data } = await callServerJson("/api/auth", "POST", {
         action: "admin_totp_enable",
         otp: code
       });
@@ -4016,7 +4016,7 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("disable2faBtn").addEventListener("click", async () => {
     if (!isGateAuthenticated() || !isAdminMode) return;
     if (serverAuthAvailable) {
-      const { ok } = await callServerJson("/.netlify/functions/auth", "POST", {
+      const { ok } = await callServerJson("/api/auth", "POST", {
         action: "admin_totp_disable"
       });
       if (!ok) {
@@ -4068,7 +4068,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const newPass = String(document.getElementById("newGatePassInput").value || "");
 
     if (serverAuthAvailable) {
-      const { ok, data } = await callServerJson("/.netlify/functions/auth", "POST", {
+      const { ok, data } = await callServerJson("/api/auth", "POST", {
         action: "change_password",
         currentPassword: curPass,
         newPassword: newPass
@@ -4634,7 +4634,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const entered = document.getElementById("adminPinInput").value.trim();
 
     if (serverAuthAvailable) {
-      const { ok, data } = await callServerJson("/.netlify/functions/auth", "POST", {
+      const { ok, data } = await callServerJson("/api/auth", "POST", {
         action: "unlock_admin",
         pin: entered
       });
@@ -4672,7 +4672,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   document.getElementById("logoutAdminBtn").addEventListener("click", async () => {
     if (serverAuthAvailable) {
-      await callServerJson("/.netlify/functions/auth", "POST", { action: "logout_admin" }).catch(() => {});
+      await callServerJson("/api/auth", "POST", { action: "logout_admin" }).catch(() => {});
     }
     isAdminMode = false;
     safeRemoveSession("CALIB_IS_ADMIN");
@@ -4690,7 +4690,7 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
     if (serverAuthAvailable) {
-      const { ok, data } = await callServerJson("/.netlify/functions/auth", "POST", {
+      const { ok, data } = await callServerJson("/api/auth", "POST", {
         action: "change_admin_pin",
         newPin
       });
@@ -5084,7 +5084,7 @@ document.addEventListener("DOMContentLoaded", () => {
         }
       }
 
-      const { ok, data } = await callServerJson("/.netlify/functions/sheets", "POST", {
+      const { ok, data } = await callServerJson("/api/sheets", "POST", {
         action: "saveConnection",
         sourceUrl: rawUrl,
         tabName,
@@ -5138,7 +5138,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   document.getElementById("disconnectApiBtn").addEventListener("click", async () => {
     if (serverAuthAvailable) {
-      await callServerJson("/.netlify/functions/sheets", "POST", { action: "disconnectConnection" }).catch(() => {});
+      await callServerJson("/api/sheets", "POST", { action: "disconnectConnection" }).catch(() => {});
       serverHasSheet = false;
       serverSheetMode = "none";
       serverMaskedSource = "";
