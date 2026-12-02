@@ -1,4 +1,5 @@
 import {
+  fetchWithTimeout,
   getOrCreateSecurityConfig,
   jsonSecurityResponse,
   parseAllowedSheetTarget,
@@ -95,7 +96,7 @@ export async function GET(req: Request): Promise<Response> {
       if (target.gid) {
         csvUrl += `&gid=${encodeURIComponent(target.gid)}`;
       }
-      const upstream = await fetch(csvUrl, { redirect: "follow" });
+      const upstream = await fetchWithTimeout(csvUrl, { redirect: "follow" }, 45000);
       const csvRaw = await upstream.text();
       if (!upstream.ok || csvRaw.trimStart().startsWith("<!DOCTYPE html") || csvRaw.trimStart().startsWith("<html")) {
         return jsonSecurityResponse(
@@ -120,11 +121,11 @@ export async function GET(req: Request): Promise<Response> {
       return url;
     };
 
-    let upstream = await fetch(buildGvizUrl(true), { redirect: "follow" });
+    let upstream = await fetchWithTimeout(buildGvizUrl(true), { redirect: "follow" }, 45000);
     let gvizRaw = await upstream.text();
 
     if (target.tabName && (!upstream.ok || !gvizRaw.includes("google.visualization.Query.setResponse") || gvizRaw.includes('"status":"error"'))) {
-      upstream = await fetch(buildGvizUrl(false), { redirect: "follow" });
+      upstream = await fetchWithTimeout(buildGvizUrl(false), { redirect: "follow" }, 45000);
       gvizRaw = await upstream.text();
     }
 
@@ -295,7 +296,7 @@ export async function POST(req: Request): Promise<Response> {
     const sanitizedPayload = sanitizePayloadObject(body.payload);
     const apiToken = cfg.appsScriptToken || process.env.TMC_GSHEET_API_TOKEN || "";
 
-    const upstream = await fetch(target.execUrl, {
+    const upstream = await fetchWithTimeout(target.execUrl, {
       method: "POST",
       redirect: "follow",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
@@ -305,7 +306,7 @@ export async function POST(req: Request): Promise<Response> {
         payload: sanitizedPayload,
         ...(apiToken ? { apiToken } : {})
       })
-    });
+    }, 60000);
 
     let upstreamResult: Record<string, unknown> = { status: "ok" };
     try {

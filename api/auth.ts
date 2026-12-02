@@ -122,22 +122,30 @@ export async function POST(req: Request): Promise<Response> {
     if (action === "step2_qr") {
       const step1 = readStep1(req, cfg);
       if (!step1 || step1.stage !== "step1") {
-        return jsonSecurityResponse({ ok: false, error: "เซสชันขั้นตอนที่ 1 หมดอายุ กรุณากรอกรหัสผ่านใหม่" }, 401);
+        return jsonSecurityResponse({ ok: false, code: "STEP1_EXPIRED", error: "เซสชันขั้นตอนที่ 1 หมดอายุ กรุณากรอกรหัสผ่านใหม่" }, 401);
       }
 
-      const rotate = Boolean(body.rotate);
-      if (rotate || !cfg.totpSecret) {
-        const candidateSecret = generateBase32Secret(16);
-        const updatedStep1: Step1Claims = {
-          stage: "step1",
-          candidateSecret,
-          exp: Date.now() + STEP1_TTL_SEC * 1000
-        };
-        const step1Cookie = buildSetCookie(req, step1Name, signToken(updatedStep1, signingSecret), STEP1_TTL_SEC);
-        return jsonSecurityResponse({ ok: true, secret: candidateSecret, rotating: true }, 200, [step1Cookie]);
+      // SECURITY: once 2FA is enrolled, knowing the password alone must never reveal
+      // or replace the TOTP secret (that would turn 2FA into password-only login).
+      if (cfg.totpEnabled && cfg.totpSecret) {
+        return jsonSecurityResponse(
+          {
+            ok: false,
+            code: "TOTP_LOCKED",
+            error: "ผูก 2FA ไว้แล้ว — หากต้องการเพิ่ม/เปลี่ยนเครื่อง ให้เข้าสู่ระบบด้วยเครื่องเดิม แล้วไปที่ Admin → ตั้งค่า 2FA"
+          },
+          403
+        );
       }
 
-      return jsonSecurityResponse({ ok: true, secret: cfg.totpSecret, rotating: false });
+      const candidateSecret = generateBase32Secret(16);
+      const updatedStep1: Step1Claims = {
+        stage: "step1",
+        candidateSecret,
+        exp: Date.now() + STEP1_TTL_SEC * 1000
+      };
+      const step1Cookie = buildSetCookie(req, step1Name, signToken(updatedStep1, signingSecret), STEP1_TTL_SEC);
+      return jsonSecurityResponse({ ok: true, secret: candidateSecret, rotating: true }, 200, [step1Cookie]);
     }
 
     if (action === "step2_verify") {
@@ -155,8 +163,11 @@ export async function POST(req: Request): Promise<Response> {
       }
 
       const otp = String(body.otp ?? "").trim();
-      const targetSecret = step1.candidateSecret || cfg.totpSecret;
-      if (!verifyTotpCode(targetSecret, otp, 1)) {
+      const isEnrolled = Boolean(cfg.totpEnabled && cfg.totpSecret);
+      // Enrollment candidates from the step1 cookie are only honoured while no 2FA exists yet
+      const enrollCandidate = isEnrolled ? "" : (step1.candidateSecret || "");
+      const targetSecret = isEnrolled ? cfg.totpSecret : enrollCandidate;
+      if (!targetSecret || !verifyTotpCode(targetSecret, otp, 1)) {
         recordFailedAttempt(`step2:${clientKey}`);
         return jsonSecurityResponse(
           { ok: false, error: "รหัส OTP 6 หลักไม่ถูกต้องหรือหมดอายุ กรุณาดูรหัสล่าสุดบนมือถือ" },
@@ -165,8 +176,8 @@ export async function POST(req: Request): Promise<Response> {
       }
 
       clearFailedAttempts(`step2:${clientKey}`);
-      if (step1.candidateSecret) {
-        cfg.totpSecret = step1.candidateSecret;
+      if (!isEnrolled && enrollCandidate) {
+        cfg.totpSecret = enrollCandidate;
         cfg.totpEnabled = true;
         await saveSecurityConfig(cfg);
       }
@@ -263,13 +274,20 @@ export async function POST(req: Request): Promise<Response> {
       if (!verifySecretPbkdf2(currentPassword, cfg.passSalt, cfg.passHash)) {
         return jsonSecurityResponse({ ok: false, error: "รหัสผ่านปัจจุบันไม่ถูกต้อง" }, 401);
       }
-      if (newPassword.length < 4) {
-        return jsonSecurityResponse({ ok: false, error: "รหัสผ่านใหม่ต้องมีอย่างน้อย 4 ตัวอักษร" }, 400);
+      if (newPassword.length < 8) {
+        return jsonSecurityResponse({ ok: false, error: "รหัสผ่านใหม่ต้องมีอย่างน้อย 8 ตัวอักษร" }, 400);
       }
       cfg.passSalt = randomBytes(16).toString("hex");
       cfg.passHash = hashSecretPbkdf2(newPassword, cfg.passSalt);
+      // Rotate signing secret so every other existing session is logged out
+      cfg.signingSecret = randomBytes(32).toString("hex");
       await saveSecurityConfig(cfg);
-      return jsonSecurityResponse({ ok: true });
+      const freshSession: SessionClaims = { auth: true, admin: true, exp: Date.now() + SESSION_TTL_SEC * 1000 };
+      return jsonSecurityResponse(
+        { ok: true },
+        200,
+        [buildSetCookie(req, sessionName, signToken(freshSession, getSigningSecret(cfg)), SESSION_TTL_SEC)]
+      );
     }
 
     if (action === "change_admin_pin") {

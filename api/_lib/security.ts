@@ -55,6 +55,7 @@ const FUNCTION_SECURITY_HEADERS: Record<string, string> = {
   "X-Frame-Options": "DENY",
   "Referrer-Policy": "strict-origin-when-cross-origin",
   "Cross-Origin-Opener-Policy": "same-origin",
+  "Cross-Origin-Resource-Policy": "same-origin",
   "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'"
 };
 
@@ -63,12 +64,23 @@ const attemptBuckets = new Map<string, { count: number; lockedUntil: number }>()
 let memoryFallbackConfig: SecurityConfig | null = null;
 
 export function getClientIp(req: Request): string {
-  const xff = req.headers.get("x-forwarded-for");
-  if (xff) {
-    const first = xff.split(",")[0]?.trim();
-    if (first) return first;
+  // Vercel sets x-real-ip / x-vercel-forwarded-for itself; prefer them over client-spoofable values
+  const realIp = req.headers.get("x-real-ip")?.trim();
+  if (realIp) return realIp;
+  const vercelFwd = req.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim();
+  if (vercelFwd) return vercelFwd;
+  const xff = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  return xff || "local";
+}
+
+export async function fetchWithTimeout(url: string, init: RequestInit = {}, timeoutMs = 30000): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
   }
-  return req.headers.get("x-real-ip")?.trim() || "local";
 }
 
 export function checkRateLimit(clientKey: string): { allowed: boolean; retryAfterSec: number } {
@@ -258,35 +270,33 @@ async function readBlobConfig(): Promise<SecurityConfig | null> {
   if (!hasVercelBlobCredentials()) {
     return memoryFallbackConfig;
   }
-  try {
-    const result = await get(BLOB_CONFIG_PATH, { access: "private", useCache: false });
-    if (!result || result.statusCode !== 200 || !result.stream) {
-      return null;
-    }
-    const raw = await new Response(result.stream).text();
-    if (!raw) return null;
-    return JSON.parse(raw) as SecurityConfig;
-  } catch (err) {
-    console.error("Vercel Blob read warning:", err);
-    return memoryFallbackConfig;
+  // IMPORTANT: a transient read error must NOT be treated as "no config",
+  // otherwise a fresh config would overwrite the saved 2FA secret / sheet URL.
+  const result = await get(BLOB_CONFIG_PATH, { access: "private", useCache: false });
+  if (!result) {
+    return null; // genuinely not created yet
   }
+  if (result.statusCode !== 200 || !result.stream) {
+    throw new Error(`Unexpected Blob read status ${result.statusCode}`);
+  }
+  const raw = await new Response(result.stream).text();
+  if (!raw) throw new Error("Empty security config blob");
+  return JSON.parse(raw) as SecurityConfig;
 }
 
 async function writeBlobConfig(cfg: SecurityConfig): Promise<void> {
-  memoryFallbackConfig = cfg;
   if (!hasVercelBlobCredentials()) {
+    memoryFallbackConfig = cfg;
     return;
   }
-  try {
-    await put(BLOB_CONFIG_PATH, JSON.stringify(cfg), {
-      access: "private",
-      addRandomSuffix: false,
-      allowOverwrite: true,
-      contentType: "application/json"
-    });
-  } catch (err) {
-    console.error("Vercel Blob write error:", err);
-  }
+  // Let errors propagate so the API reports failure instead of pretending the change was saved
+  await put(BLOB_CONFIG_PATH, JSON.stringify(cfg), {
+    access: "private",
+    addRandomSuffix: false,
+    allowOverwrite: true,
+    contentType: "application/json"
+  });
+  memoryFallbackConfig = cfg;
 }
 
 export async function getOrCreateSecurityConfig(): Promise<SecurityConfig> {

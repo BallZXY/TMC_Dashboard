@@ -886,6 +886,19 @@ function sync2faStatusUI() {
   }
 }
 
+function setSecretDisplayValue(elId, secretVal, revealed = false) {
+  const el = document.getElementById(elId);
+  if (!el) return;
+  el.dataset.secret = secretVal || "";
+  if (revealed && secretVal) {
+    el.textContent = secretVal;
+    el.classList.remove("masked-secret");
+  } else {
+    el.textContent = "••••••••••••••••";
+    el.classList.add("masked-secret");
+  }
+}
+
 function showLoginStep(stepNumber) {
   const step1Form = document.getElementById("gateStep1Form");
   const step2VerifyForm = document.getElementById("gateStep2VerifyForm");
@@ -3534,19 +3547,6 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }, 15000);
 
-  const setSecretDisplayValue = (elId, secretVal, revealed = false) => {
-    const el = document.getElementById(elId);
-    if (!el) return;
-    el.dataset.secret = secretVal || "";
-    if (revealed && secretVal) {
-      el.textContent = secretVal;
-      el.classList.remove("masked-secret");
-    } else {
-      el.textContent = "••••••••••••••••";
-      el.classList.add("masked-secret");
-    }
-  };
-
   const startPollingSheetIfReady = () => {
     if (pollTimer) clearInterval(pollTimer);
     if ((serverAuthAvailable && serverHasSheet) || (!serverAuthAvailable && connectionSource)) {
@@ -3831,7 +3831,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (!ok || !data || !data.secret) {
           drawer.style.display = "none";
           showToast((data && data.error) || "กรุณากรอกรหัสผ่านขั้นตอนที่ 1 ใหม่อีกครั้ง");
-          showLoginStep(1);
+          if (!data || !data.error || data.code === "STEP1_EXPIRED") showLoginStep(1);
           return;
         }
         step2ActiveQrSecret = data.secret;
